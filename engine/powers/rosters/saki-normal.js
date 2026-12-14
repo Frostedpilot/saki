@@ -4,7 +4,8 @@
 // into or out of. Conditions are evaluated purely by the engine at each trigger.
 //
 //   Passive (Ridge Bias): while enabled, draws of the 4th copy of a triplet she
-//     already holds get KAN_BIAS_WEIGHT. (aka-aware: 0m folds into 5m.)
+//     already holds get KAN_BIAS_WEIGHT, or TENPAI_KAN_BIAS_WEIGHT once she is
+//     tenpai. (aka-aware: 0m folds into 5m; open pons count too.)
 //   Kan (Ridge Resonance): whenever she declares a kan, the replacement slot on
 //     the dead wall is pinned to a tile that advances her hand. If she is tenpai
 //     the exact live winning wait is pinned — 100% Rinshan Kaihou.
@@ -16,6 +17,9 @@ const { exchangeDeadWallSlot } = require('../../core');
 const { scoreHand } = require('../../scoring');
 
 const KAN_BIAS_WEIGHT = 4.0;
+// Tenpai is where the fourth copy matters most: it is the kan/rinshan line and
+// the hand is already complete. Make those live fourth copies draw hard.
+const TENPAI_KAN_BIAS_WEIGHT = 30.0;
 
 function getHand(state, seat) {
   return (state.players[seat] && state.players[seat].hand) || [];
@@ -32,8 +36,13 @@ function kindCounts(hand) {
 }
 
 // Whether the drawn tile is the 4th copy of a kind she already holds 3+ of.
-function isFourthCopyOfTriplet(tile, hand) {
-  return (kindCounts(hand)[norm(tile)] || 0) >= 3;
+// Open pons count too: drawing the fourth copy upgrades them with kakan.
+function isFourthCopyOfTriplet(tile, hand, melds = []) {
+  const kind = norm(tile);
+  if ((kindCounts(hand)[kind] || 0) >= 3) return true;
+  return (melds || []).some(
+    (m) => Array.isArray(m.tiles) && m.tiles.length === 3 && m.tiles.every((t) => norm(t) === kind)
+  );
 }
 
 // Physical pool key for a norm kind (aka variant if the plain 5 is gone).
@@ -149,9 +158,19 @@ function createSakiNormalHooks(seat) {
     },
 
     // Phase 2: passive kan bias — the 4th copy of a held triplet draws hot.
+    // At tenpai the bias is much stronger: the hand is complete, so the fourth
+    // copy is a kan/rinshan opportunity rather than a generic improvement.
     onPowerDraw(tile, state) {
       if (disabled) return 1.0;
-      return isFourthCopyOfTriplet(tile, getHand(state, seat)) ? KAN_BIAS_WEIGHT : 1.0;
+      const player = state.players[seat] || {};
+      const hand = getHand(state, seat);
+      if (!isFourthCopyOfTriplet(tile, hand, player.melds || [])) return 1.0;
+      const analysis = reconstructAnalysisHand(state, seat);
+      // syanten can report -1 for some 13-tile tenpai shapes; anything <= 0 is
+      // already tenpai (or better) for this purpose. Short partial hands are
+      // not tenpai — the helper tests use them to isolate the bias.
+      const tenpai = analysis.length >= 13 && shantenOf(analysis) <= 0;
+      return tenpai ? TENPAI_KAN_BIAS_WEIGHT : KAN_BIAS_WEIGHT;
     },
 
     // Every kan on the table leaks into the registry (Spec §5.3 field channel).
@@ -212,9 +231,16 @@ function createSakiNormalHooks(seat) {
     getHudAdvice() {
       return disabled
         ? 'Ridge Resonance severed by an opponent kan (this hand).'
-        : 'Ridge Resonance active — kan replacement is pinned to an advancing tile (100% Rinshan at tenpai); 4th copies of held triplets draw hot.';
+        : 'Ridge Resonance active — kan replacement is pinned to an advancing tile (100% Rinshan at tenpai); 4th copies of held triplets draw hot, and much hotter at tenpai.';
     },
   };
 }
 
-module.exports = { createSakiNormalHooks, KAN_BIAS_WEIGHT, winningWaits, advancingTiles };
+module.exports = {
+  createSakiNormalHooks,
+  KAN_BIAS_WEIGHT,
+  TENPAI_KAN_BIAS_WEIGHT,
+  isFourthCopyOfTriplet,
+  winningWaits,
+  advancingTiles,
+};

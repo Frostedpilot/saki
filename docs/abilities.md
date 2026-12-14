@@ -188,7 +188,7 @@ tile (most copies, wait-preferring).*
 
 *Normal-type power: always on at full strength while active, no Flow cost, no tiers, no gauge.*
 
-- **Draw bias:** Whenever Saki holds a triplet (3 copies) of a tile in her concealed hand, the 4th copy draws at **x4.0** weight (`KAN_BIAS_WEIGHT`). Aka-aware: a `0m` copy satisfies a `5m` triplet.
+- **Draw bias:** Whenever Saki holds a triplet (3 copies) of a tile in her concealed hand or an open pon, the 4th copy draws at **x4.0** weight (`KAN_BIAS_WEIGHT`). Aka-aware: a `0m` copy satisfies a `5m` triplet. **At tenpai, the live fourth copy draws at x30.0** (`TENPAI_KAN_BIAS_WEIGHT`) — the completed hand is fishing for the kan/rinshan line.
 - **Kan guarantee:** When Saki declares a Kan (closed, added, or open), the dead-wall replacement slot is pinned off-standard:
   - If she is *tenpai* on the kan, the exact live winning wait is placed on the Rinshan slot — a guaranteed 100% Rinshan Kaihou Tsumo on the next draw (the riichi scoring library validates the wait before pinning).
   - Otherwise the slot is pinned to an advancing tile that lowers her shanten (or keeps it flat if she is already tenpai on a losing wait), and never an exhausted tile kind.

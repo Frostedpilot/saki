@@ -1,6 +1,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { createSakiNormalHooks, KAN_BIAS_WEIGHT, winningWaits } = require('../powers/rosters/saki-normal');
+const {
+  createSakiNormalHooks,
+  KAN_BIAS_WEIGHT,
+  TENPAI_KAN_BIAS_WEIGHT,
+  winningWaits,
+} = require('../powers/rosters/saki-normal');
 const { norm } = require('../tiles');
 const { createTable, scriptHand, sumTiles } = require('./helpers/sim');
 
@@ -203,3 +208,49 @@ test('normal Saki daiminkan: unrelated kan preserves tenpai and pins a win', () 
 function lock(hand, deadWallTiles) {
   return lockedTable(hand || [], deadWallTiles || []);
 }
+
+test('normal Saki tenpai: live fourth copies of a held triplet draw much hotter', () => {
+  const table = lock(null, []);
+  const state = table.state;
+  const hooks = createSakiNormalHooks(0);
+  state.players[0].hand = ['1m', '1m', '1m', '2p', '3p', '4p', '5s', '6s', '7s', '1z', '1z', '2z', '2z'];
+  state.players[0].melds = [];
+  state.powers.register(0, hooks);
+
+  assert.equal(hooks.onPowerDraw('1m', state), TENPAI_KAN_BIAS_WEIGHT);
+  assert.ok(TENPAI_KAN_BIAS_WEIGHT > KAN_BIAS_WEIGHT * 5, 'tenpai boost is materially stronger');
+});
+
+test('normal Saki tenpai: an open pon also makes its fourth copy draw hot', () => {
+  const concealed = ['2p', '3p', '4p', '5s', '6s', '7s', '1z', '1z', '2z', '2z'];
+  const pon = { tiles: ['1m', '1m', '1m'], open: true, type: 'pon' };
+  const table = lockedTable(concealed, [], { melds: [pon] });
+  const state = table.state;
+  const hooks = table.hooks.get(0);
+
+  assert.equal(hooks.onPowerDraw('1m', state), TENPAI_KAN_BIAS_WEIGHT);
+});
+
+test('normal Saki not tenpai: the same fourth copy keeps the base kan bias', () => {
+  const table = lock(null, []);
+  const state = table.state;
+  const hooks = createSakiNormalHooks(0);
+  state.players[0].hand = ['1m', '1m', '1m', '2p', '3p', '4p', '5s', '6s', '9s', '1z', '2z', '3z', '4z'];
+  state.players[0].melds = [];
+  state.powers.register(0, hooks);
+
+  assert.notEqual(hooks.onPowerDraw('1m', state), TENPAI_KAN_BIAS_WEIGHT);
+  assert.equal(hooks.onPowerDraw('1m', state), KAN_BIAS_WEIGHT);
+});
+
+test('normal Saki tenpai: a syanten -1 shape still gets the tenpai kan boost', () => {
+  const table = lock(null, []);
+  const state = table.state;
+  const hooks = createSakiNormalHooks(0);
+  // 111m 234p 567s 77z 88z is a shanpon tenpai, but syanten reports -1 here.
+  state.players[0].hand = ['1m', '1m', '1m', '2p', '3p', '4p', '5s', '6s', '7s', '7z', '7z', '8z', '8z'];
+  state.players[0].melds = [];
+  state.powers.register(0, hooks);
+
+  assert.equal(hooks.onPowerDraw('1m', state), TENPAI_KAN_BIAS_WEIGHT);
+});

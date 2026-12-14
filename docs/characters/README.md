@@ -40,7 +40,7 @@ fully described in code and partially in `../abilities.md`:
 
 | Registry key | Roster file | What it is |
 |---|---|---|
-| `saki-normal` | `engine/powers/rosters/saki-normal.js` | Saki Miyanaga, normal-type variant — "Ridge Bias / Ridge Resonance". Always-on passive, no Flow gauge. `KAN_BIAS_WEIGHT = 4.0`. |
+| `saki-normal` | `engine/powers/rosters/saki-normal.js` | Saki Miyanaga, normal-type variant — "Ridge Bias / Ridge Resonance". Always-on passive, no Flow gauge. `KAN_BIAS_WEIGHT = 4.0`; live fourth copies jump to `TENPAI_KAN_BIAS_WEIGHT = 30.0` when tenpai. |
 | `yuu` | `engine/powers/rosters/achiga.js` | Yuu Matsumi (Achiga Girls Academy) — normal-type passive boosting Manzu + Chun draws by `MANZU_CHUN_BIAS = 1.35`. |
 
 ---

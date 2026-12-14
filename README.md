@@ -156,7 +156,7 @@ via Node's built-in test runner.
 
 ```bash
 npm test              # everything CI runs
-npm run test:engine   # 502 tests + 48 rule checks
+npm run test:engine   # 506 tests + 48 rule checks
 npm run test:server   # 187 server tests
 npm run test:scripts  # 9 dev-script tests
 npm run test:client   # 266 client tests + tsc type-check

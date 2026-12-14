@@ -49,7 +49,7 @@ When two documents disagree, resolve it in this order:
 
 | Module | Power | What it is |
 | --- | --- | --- |
-| `engine/powers/rosters/saki-normal.js` | `saki-normal` | Saki's *normal-type* variant — "Ridge Bias / Ridge Resonance": always-on passive, no Flow gauge (`KAN_BIAS_WEIGHT = 4.0`) |
+| `engine/powers/rosters/saki-normal.js` | `saki-normal` | Saki's *normal-type* variant — "Ridge Bias / Ridge Resonance": always-on passive, no Flow gauge (`KAN_BIAS_WEIGHT = 4.0`, `TENPAI_KAN_BIAS_WEIGHT = 30.0`) |
 | `engine/powers/rosters/achiga.js` | `yuu` | Yuu Matsumi (Achiga Girls Academy) — normal-type passive, Manzu + Chun bias |
 
 ## Reference documents

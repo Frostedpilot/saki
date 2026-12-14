@@ -393,7 +393,7 @@ function createYuukiHooks(seat) {
             : 1;
       if (curTurn !== 1) return { ok: false, reason: 'turn-gate' };
       const hand = getHand(state, seat);
-      const plan = shantenOf(hand) === 0 ? null : planTenpaiByTurn4(hand, state.pool);
+      const plan = shantenOf(hand) <= 0 ? null : planTenpaiByTurn4(hand, state.pool);
       flow.consume(seat, TIER4_COST);
       tier4TurnsLeft = 4;
       tier4Guaranteed = !!(plan && plan.reachedTenpai);
