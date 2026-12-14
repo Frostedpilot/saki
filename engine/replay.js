@@ -9,6 +9,7 @@
 // scripts/verify-journal.mjs replays the file. Journal action grammar (see
 // `record`):
 //   ['kyoku',   index, kyokuSeed]
+//   ['shape',   seat, { hand }]        — Phase 0 hand shaping (Yuuki T4 deal)
 //   ['draw',    seat, tile]            — a live-wall draw
 //   ['rinshan', seat, tile]            — a replacement draw, taken from the wanpai
 //   ['swap',    null, { slot, tile }]  — a power moved a live tile into a wanpai slot
@@ -129,7 +130,21 @@ function verifyKyoku(kyokuSeed, actions) {
     const [type, seat, payload] = actions[ai];
     const at = ` (action ${ai})`;
     if (type === 'kyoku') continue;
-    if (type === 'draw') {
+    if (type === 'shape') {
+      const hand = payload && payload.hand;
+      if (!Array.isArray(hand) || hand.length !== 13) {
+        throw new Error(`replay: malformed shape for seat ${seat}${at}`);
+      }
+      if (!Number.isInteger(seat) || seat < 0 || seat >= hands.length) {
+        throw new Error(`replay: shape seat out of range${at}`);
+      }
+      for (const t of hands[seat]) state.pool.counts[t] = (state.pool.counts[t] || 0) + 1;
+      for (const t of hand) {
+        if (!state.pool.get(t)) throw new Error(`replay: shaped hand tile ${t} not live${at}`);
+        state.pool.decrement(t);
+      }
+      hands[seat] = [...hand];
+    } else if (type === 'draw') {
       if (!state.pool.get(payload)) throw new Error(`replay: draw ${payload} not live (seat ${seat})${at}`);
       state.pool.decrement(payload);
       hands[seat].push(payload);

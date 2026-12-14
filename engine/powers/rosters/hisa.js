@@ -51,6 +51,8 @@ function createHisaHooks(seat) {
   let tier1Active = false;
   let tier1TurnsLeft = 0;
   let tier2Active = false;
+  let tier2Target = null;
+  let tier2Tile = null;
   let tier3TurnsLeft = 0;
   let tier4Active = false;
   let tier4TurnsLeft = 0;
@@ -192,6 +194,8 @@ function createHisaHooks(seat) {
       const target = targets[0].target;
       flow.consume(seat, TIER2_COST);
       tier2Active = true;
+      tier2Target = target;
+      tier2Tile = trapTile;
       if (!Array.isArray(state.pendingDraw)) state.pendingDraw = [null, null, null, null];
       state.pendingDraw[target] = { tile: trapTile, trap: true };
       return {
@@ -345,11 +349,28 @@ function createHisaHooks(seat) {
       return {};
     },
 
+    // HUD status line: compact, table-visible state for the badge.
+    getStatus(state) {
+      const parts = [];
+      if (tier1TurnsLeft > 0) parts.push(`Phantom aura ${tier1TurnsLeft}t`);
+      if (tier2Target !== null && state.pendingDraw && state.pendingDraw[tier2Target]) {
+        parts.push(`Trap ${tier2Tile}→P${tier2Target}`);
+      }
+      if (tier3TurnsLeft > 0) parts.push(`Chaos Slap ${tier3TurnsLeft}t`);
+      if (tier4Active) {
+        const anchor = state.haiteiAnchor;
+        parts.push(anchor ? `Anchor ${anchor.tile}` : 'Anchor stolen');
+      }
+      return parts.join(' · ');
+    },
+
     _state: () => ({ tier1Active, tier1TurnsLeft, tier2Active, tier3TurnsLeft, tier4Active, tier4TurnsLeft }),
     _resetTiers: () => {
       tier1Active = false;
       tier1TurnsLeft = 0;
       tier2Active = false;
+      tier2Target = null;
+      tier2Tile = null;
       tier3TurnsLeft = 0;
       tier4Active = false;
       tier4TurnsLeft = 0;

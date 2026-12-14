@@ -57,6 +57,7 @@ export interface SuperpowerState {
   armedTier?: number;
   availableTiers?: TierInfo[];
   threat?: boolean;
+  status?: string;
 }
 
 export interface AvailableActions {

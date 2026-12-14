@@ -37,6 +37,7 @@ export function renderPowerBadge(
           ${state.threat ? html`<span class="power-badge__threat">PHANTOM</span>` : ''}
           <span class="power-badge__pct power-badge__pct--passive">PASSIVE</span>
         </div>
+        ${state.status ? html`<div class="power-badge__status">${state.status}</div>` : ''}
         ${isYou && state.description ? html`<div class="power-badge__advice" title="${state.description}">${state.description}</div>` : ''}
       </div>
     `;
@@ -69,6 +70,7 @@ export function renderPowerBadge(
         ${state.threat ? html`<span class="power-badge__threat">PHANTOM</span>` : ''}
         <span class="power-badge__pct">${gaugePct}%</span>
       </div>
+      ${state.status ? html`<div class="power-badge__status">${state.status}</div>` : ''}
       <div class="power-badge__meter">
         <div class="power-badge__meter-fill" style="width: ${gaugePct}%;"></div>
       </div>

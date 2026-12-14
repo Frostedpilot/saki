@@ -639,3 +639,16 @@ test('replay: a doraSwap exchanges two dead-wall slots without touching the pool
   assert.equal(out.draws, 0);
   assert.equal(out.discards, 0);
 });
+
+test('replay: a Phase 0 shape replaces the dealt hand and keeps conservation', () => {
+  const s = core.createMatchState({ seed: 1 });
+  core.setupDeadWall(s);
+  core.dealHands(s);
+  const hand = [...s.players[0].hand];
+  const j = replay.createJournal(1);
+  replay.startKyoku(j, 1);
+  replay.record(j, 0, 'shape', { hand });
+  const out = replay.verifyJournal(j);
+  assert.equal(out.draws, 0);
+  assert.equal(out.discards, 0);
+});

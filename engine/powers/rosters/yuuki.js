@@ -152,6 +152,7 @@ function createYuukiHooks(seat) {
   let tier2DrawsLeft = 0;
   let tier3Active = false;
   let tier4TurnsLeft = 0;
+  let tier4Guaranteed = false;
   let sugarCrashCleansed = false;
 
   return {
@@ -167,6 +168,24 @@ function createYuukiHooks(seat) {
         eastWindOnslaught: TIER3_COST,
         ultimateFiesta: TIER4_COST,
       },
+    },
+
+    // Phase 0: T4's Turn-4 guarantee begins at the deal. When T4 is armed for
+    // this hand, request a fast simple/East-shaped 13-tile hand (the spec's
+    // ~2.0–2.5 shanten setup). The core owns the actual weighted redraw and the
+    // conservation check; normal deals are untouched.
+    onPreDeal(ctx) {
+      const state = ctx && ctx.state ? ctx.state : ctx;
+      if (!state || !isEastRound(state)) return;
+      const armed = state.armedTiers && state.armedTiers[seat];
+      if (armed !== 4 && armed !== 'auto') return;
+      if (!Array.isArray(state.dealShape)) state.dealShape = [null, null, null, null];
+      state.dealShape[seat] = {
+        targetShanten: 2,
+        attempts: 60,
+        simpleWeight: 1.5,
+        eastWeight: 1.3,
+      };
     },
 
     // Phase 2: draw weight hook.
@@ -377,6 +396,7 @@ function createYuukiHooks(seat) {
       const plan = shantenOf(hand) === 0 ? null : planTenpaiByTurn4(hand, state.pool);
       flow.consume(seat, TIER4_COST);
       tier4TurnsLeft = 4;
+      tier4Guaranteed = !!(plan && plan.reachedTenpai);
       // Only install a script that actually reaches tenpai. A best-effort
       // script would force discards without delivering the guarantee, which is
       // worse than letting the normal bot play the hand.
@@ -492,6 +512,15 @@ function createYuukiHooks(seat) {
       return {};
     },
 
+    // HUD status line: compact, table-visible state for the badge.
+    getStatus() {
+      const parts = [];
+      if (tier2DrawsLeft > 0) parts.push(`Safe draws ${tier2DrawsLeft}`);
+      if (tier3Active) parts.push('Dora alignment ready');
+      if (tier4TurnsLeft > 0) parts.push(tier4Guaranteed ? 'Blitz: T4 script' : 'Blitz: no tenpai script');
+      return parts.join(' · ');
+    },
+
     _state: () => ({
       tier1TurnsLeft,
       tier2Active,
@@ -506,6 +535,7 @@ function createYuukiHooks(seat) {
       tier2DrawsLeft = 0;
       tier3Active = false;
       tier4TurnsLeft = 0;
+      tier4Guaranteed = false;
       sugarCrashCleansed = false;
     },
   };

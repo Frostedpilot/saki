@@ -468,8 +468,18 @@ class Table {
     state.scores = this.scores;
     state.bakaze = bakazeNum;
     state.dealer = dealer;
+    state.armedTiers = [...this.armedTiers];
+    state.powerSeats = [...this.powerSeats];
     core.setupDeadWall(state);
     core.dealHands(state);
+    // A roster's Phase 0 shaping (Yuuki T4) changes the dealt hand. Record the
+    // final hand so the journal verifier can rebuild the same starting shape
+    // without needing the power registry or armed tiers.
+    for (let s = 0; s < 4; s++) {
+      if (state.dealShape && state.dealShape[s]) {
+        this.recordJournal(s, 'shape', { hand: [...state.players[s].hand] });
+      }
+    }
 
     const dead = state.deadWall;
     const players = state.players.map((p, s) => {

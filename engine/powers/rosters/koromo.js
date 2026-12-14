@@ -419,6 +419,19 @@ function createKoromoHooks(seat, persistent = {}) {
       return effects;
     },
 
+    // HUD status line: compact, table-visible state for the badge.
+    getStatus(state) {
+      const parts = [];
+      if (tier1TurnsLeft > 0) parts.push(`Gaze ${tier1TurnsLeft}t`);
+      if (tier2TurnsLeft > 0) parts.push(`Mire ${tier2TurnsLeft}t`);
+      if (tier3Active) parts.push('Haitei gravity');
+      if (tier4Active) {
+        const anchor = state && state.haiteiAnchor;
+        parts.push(anchor ? `Anchor ${anchor.tile} (${counterplayCalls}/3)` : 'Anchor stolen');
+      }
+      return parts.join(' · ');
+    },
+
     // Lifecycle: decrement durations.
     onTurnEnd(_state) {
       if (tier1TurnsLeft > 0) tier1TurnsLeft--;

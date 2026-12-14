@@ -10,6 +10,8 @@ const {
   noteDiscard,
 } = require('../core');
 const { PowerDispatcher } = require('../powers/index');
+const { createYuukiHooks } = require('../powers/rosters/yuuki');
+const { shantenOf } = require('../powers/trajectoryPlanner');
 
 test('Phase 2: a power that weights every live kind zero cannot strand the wall', () => {
   const s = createMatchState({ seed: 1 });
@@ -295,4 +297,51 @@ test('the Haitei anchor is forced for its owner and stolen by another drawer', (
   s.haiteiAnchor = { seat: 0, tile: '7s', calls: 0 };
   assert.equal(executeDrawStep(1, s), '7s');
   assert.equal(s.haiteiAnchor, null, 'an opponent drawing the final tile steals the anchor');
+});
+
+test('Phase 0: Yuuki T4 armed shapes her East deal toward a fast hand', () => {
+  const s = createMatchState({ seed: 7 });
+  s.bakaze = 1;
+  s.armedTiers = [4, 0, 0, 0];
+  s.powers = new PowerDispatcher();
+  s.powers.register(0, createYuukiHooks(0));
+  setupDeadWall(s);
+  dealHands(s);
+
+  assert.equal(s.players[0].hand.length, 13);
+  assert.ok(shantenOf(s.players[0].hand) <= 2, `shaped hand is ${shantenOf(s.players[0].hand)}-shanten`);
+  assert.deepEqual(
+    s.pool.audit([s.players.flatMap((p) => p.hand), s.deadWall]),
+    [],
+    'shaping must not break the 136-tile inventory'
+  );
+});
+
+test('Phase 0: an unarmed Yuuki deal is left untouched', () => {
+  const s = createMatchState({ seed: 8 });
+  s.bakaze = 1;
+  s.armedTiers = [0, 0, 0, 0];
+  s.powers = new PowerDispatcher();
+  s.powers.register(0, createYuukiHooks(0));
+  setupDeadWall(s);
+  assert.equal(s.dealShape[0], null);
+});
+
+test('Phase 0 + T4: an armed shaped deal yields a guaranteed Turn-4 script', () => {
+  const s = createMatchState({ seed: 7 });
+  s.bakaze = 1;
+  s.armedTiers = [4, 0, 0, 0];
+  s.powers = new PowerDispatcher();
+  const yuuki = createYuukiHooks(0);
+  s.powers.register(0, yuuki);
+  s.flow.set(0, 150);
+  setupDeadWall(s);
+  dealHands(s);
+
+  assert.ok(shantenOf(s.players[0].hand) <= 2);
+  const activation = yuuki.tryActivateTier4(s, 1);
+  assert.equal(activation.ok, true);
+  assert.equal(activation.guaranteed, true);
+  assert.equal(s.planDraws[0].length, 3);
+  assert.equal(s.planDiscards[0].length, 3);
 });

@@ -135,6 +135,10 @@ function broadcastPowerStatus(table) {
       const t = callHook(hooks, 'isPhantomThreat');
       threat = !!t;
     }
+    let status = '';
+    if (hooks && typeof hooks.getStatus === 'function') {
+      status = callHook(hooks, 'getStatus', state) || '';
+    }
     table.broadcast(
       P.evSuperpowerIndicator({
         seat: s,
@@ -145,6 +149,7 @@ function broadcastPowerStatus(table) {
         armedTier,
         availableTiers,
         threat,
+        status,
       })
     );
   }

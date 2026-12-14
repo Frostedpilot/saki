@@ -244,3 +244,13 @@
   letter-spacing: 0.05em;
   color: #c084fc;
 }
+
+.power-badge__status {
+  font-size: 0.55rem;
+  line-height: 1.2;
+  color: #94a3b8;
+  letter-spacing: 0.02em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -512,3 +512,18 @@ describe('phantom Riichi aura', () => {
     expect(host.querySelector('.power-badge__pct')!.textContent).toContain('42%');
   });
 });
+
+describe('power status line', () => {
+  test('a roster status is rendered on the badge', () => {
+    const host = mount(
+      renderPowerBadge({
+        power: 'koromo',
+        active: true,
+        type: 'flow',
+        gauge: 80,
+        status: 'Anchor 7s (1/3)',
+      })
+    );
+    expect(host.querySelector('.power-badge__status')!.textContent).toContain('Anchor 7s (1/3)');
+  });
+});

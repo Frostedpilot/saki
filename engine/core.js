@@ -34,6 +34,10 @@ function createMatchState({ seed = 1, nSeats = 4 } = {}) {
     planDraws: Array.from({ length: nSeats }, () => null),
     planDiscards: Array.from({ length: nSeats }, () => null),
     planYaku: Array.from({ length: nSeats }, () => null),
+    // Phase 0 hand-shaping request set by a roster's onPreDeal hook. The deal
+    // still owns the 136-tile inventory; shaping only swaps the seat's dealt
+    // hand for a better sample, so conservation is unchanged.
+    dealShape: Array.from({ length: nSeats }, () => null),
     // Koromo T4: the hard Haitei anchor. `calls` counts opponent open melds;
     // at 0 calls the tile is held back as the final live draw.
     haiteiAnchor: null,
@@ -68,7 +72,62 @@ function setupDeadWall(state) {
   return state.deadWall;
 }
 
-// Phase 0+1 combined helper: deal 13 tiles per seat from the pool.
+// Phase 0 shaping helper: try a bounded number of weighted 13-tile samples and
+// keep one only if it is better than the dealt hand. The old hand stays out of
+// the pool until the replacement is accepted, so the 136-tile audit is exact.
+function returnTiles(pool, tiles) {
+  for (const tile of tiles) pool.counts[tile] = (pool.counts[tile] || 0) + 1;
+}
+
+function shapeHand(state, seat, shape) {
+  const player = state.players[seat];
+  const oldHand = [...player.hand];
+  const oldShanten = TrajectoryPlanner.shantenOf(oldHand);
+  const target = Number.isInteger(shape.targetShanten) ? shape.targetShanten : 2;
+  if (oldShanten <= target) return;
+  const attempts = Number.isInteger(shape.attempts) ? shape.attempts : 40;
+  const weights = (tile) => {
+    const n = norm(tile);
+    if (n === '1z') return shape.eastWeight || 1.3;
+    if (n[1] !== 'z' && n[0] >= '2' && n[0] <= '8') return shape.simpleWeight || 1.5;
+    return 1.0;
+  };
+  let best = null;
+  let bestShanten = Infinity;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const candidate = [];
+    for (let i = 0; i < 13; i++) {
+      const tile = state.pool.sample(weights);
+      if (tile === null) break;
+      candidate.push(tile);
+    }
+    if (candidate.length < 13) {
+      returnTiles(state.pool, candidate);
+      break;
+    }
+    const s = TrajectoryPlanner.shantenOf(candidate);
+    if (s < bestShanten) {
+      if (best) returnTiles(state.pool, best);
+      best = candidate;
+      bestShanten = s;
+    } else {
+      returnTiles(state.pool, candidate);
+    }
+    if (bestShanten <= target) break;
+  }
+  if (best && (bestShanten < oldShanten || (bestShanten <= target && oldShanten > target))) {
+    returnTiles(state.pool, oldHand);
+    player.hand = best;
+  } else {
+    if (best) returnTiles(state.pool, best);
+    player.hand = oldHand;
+  }
+}
+
+// Phase 0+1 combined helper: deal 13 tiles per seat from the pool. Roster
+// onPreDeal hooks may leave a `dealShape` request (Yuuki's T4 deal is shaped
+// toward a fast simple/East hand); the shape runs after all seats are dealt so
+// it cannot bias another seat's deal.
 function dealHands(state) {
   for (let k = 0; k < 13; k++) {
     for (const p of state.players) {
@@ -76,6 +135,10 @@ function dealHands(state) {
       if (t === null) throw new Error('core.dealHands: pool exhausted');
       p.hand.push(t);
     }
+  }
+  for (const p of state.players) {
+    const shape = state.dealShape && state.dealShape[p.seat];
+    if (shape) shapeHand(state, p.seat, shape);
   }
 }
 
