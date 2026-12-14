@@ -1,8 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('../powers/rosters/hisa');
-const { createMatchState, setupDeadWall } = require('../core');
+const { createMatchState, setupDeadWall, executeDrawStep, noteDiscard } = require('../core');
 const { shantenOf } = require('../powers/trajectoryPlanner');
+const { botDiscard } = require('../helpers');
 
 function hisaState(hand, seed = 101, flow = 0) {
   const s = createMatchState({ seed });
@@ -184,4 +185,67 @@ test('insufficient flow rejected', () => {
   const s = hisaState(SHANTEN1_HAND, 16, 10);
   const hooks = H.createHisaHooks(0);
   assert.equal(hooks.tryActivateTier1(s, 8).ok, false);
+});
+
+test('T1: phantom threat is visible for three turns and then expires', () => {
+  const s = hisaState(SHANTEN1_HAND, 20, 100);
+  const hooks = H.createHisaHooks(0);
+  assert.equal(hooks.tryActivateTier1(s, 8).ok, true);
+  assert.equal(hooks.isPhantomThreat(), true);
+  hooks.onTurnEnd(s);
+  hooks.onTurnEnd(s);
+  hooks.onTurnEnd(s);
+  assert.equal(hooks.isPhantomThreat(), false);
+});
+
+test('T2: reserves the last winning tile for the most defensive opponent', () => {
+  const s = hisaState(TANKI_HAND, 21, 100);
+  makeHellWait(s, '7z');
+  const hooks = H.createHisaHooks(0);
+  const res = hooks.tryActivateTier2(s);
+  assert.equal(res.ok, true);
+  assert.equal(res.trapTile, '7z');
+  assert.ok(Number.isInteger(res.target));
+  assert.notEqual(res.target, 0);
+  assert.deepEqual(s.pendingDraw[res.target], { tile: '7z', trap: true });
+
+  assert.equal(executeDrawStep(res.target, s), '7z');
+  assert.equal(s.trapDiscard[res.target], '7z');
+  noteDiscard(res.target, '1m', s);
+  assert.equal(s.trapDiscard[res.target], null);
+});
+
+test('T2: requires the actual last copy, not merely a hell wait', () => {
+  const s = hisaState(TANKI_HAND, 22, 100);
+  while (s.pool.get('7z') > 2) s.pool.decrement('7z');
+  const hooks = H.createHisaHooks(0);
+  assert.equal(H.classifyWait(TANKI_HAND, s.pool).type, 'hell');
+  assert.deepEqual(hooks.tryActivateTier2(s), { ok: false, reason: 'not-last-copy' });
+});
+
+test('T3: a Chaos Slap tsumo drains 25% from every opponent', () => {
+  const s = hisaState(TANKI_HAND, 23, 150);
+  const hooks = H.createHisaHooks(0);
+  assert.equal(hooks.tryActivateTier3(s).ok, true);
+  for (const seat of [1, 2, 3]) s.flow.set(seat, 50);
+  hooks.onSettlement({ type: 'tsumo', winner: 0 }, s);
+  for (const seat of [1, 2, 3]) assert.equal(s.flow.get(seat), 25);
+});
+
+test('T4: opponents holding the winning tile get a four-second clock', () => {
+  const s = hisaState(TANKI_HAND, 24, 150);
+  const hooks = H.createHisaHooks(0);
+  assert.equal(hooks.tryActivateTier4(s, 20).ok, true);
+  s.players[1].hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '2z', '3z', '7z'];
+  s.players[2].hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '2z', '3z', '4z'];
+  assert.equal(hooks.getTurnClock(s, 1), 4);
+  assert.equal(hooks.getTurnClock(s, 2), 10);
+  assert.equal(hooks.getTurnClock(s, 0), 10);
+});
+
+test('botDiscard folds into genbutsu when a phantom threat is active', () => {
+  const hand = ['1m', '9p', '1z', '2z', '3z', '4z', '5z', '6z', '7z', '1s', '9s', '2m', '8p'];
+  const safe = new Set(['1m', '9p']);
+  const idx = botDiscard(hand, false, [], () => 0.5, { safeTiles: safe });
+  assert.ok(safe.has(hand[idx]), `expected a safe discard, got ${hand[idx]}`);
 });

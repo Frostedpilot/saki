@@ -7,6 +7,7 @@ const {
   executeDrawStep,
   exchangeDeadWallSlot,
   sampleRinshan,
+  noteDiscard,
 } = require('../core');
 const { PowerDispatcher } = require('../powers/index');
 
@@ -247,4 +248,51 @@ test('flow accrues across a hand via discards (economy chain)', () => {
   assert.equal(s.flow.tier(0), 0);
   for (let i = 0; i < 10; i++) s.flow.onLegalDiscard(0);
   assert.ok(s.flow.canAfford(0, 25));
+});
+
+test('a trapped draw is forced, flagged for discard, and cleared after the discard', () => {
+  const s = createMatchState({ seed: 2 });
+  setupDeadWall(s);
+  s.pool.counts = { '5z': 1 };
+  s.pendingDraw[1] = { tile: '5z', trap: true };
+
+  assert.equal(executeDrawStep(1, s), '5z');
+  assert.equal(s.trapDiscard[1], '5z');
+  assert.equal(s.pendingDraw[1], null);
+
+  noteDiscard(1, '1m', s);
+  assert.equal(s.trapDiscard[1], null);
+});
+
+test('a planned draw sequence advances only on the scripted discard', () => {
+  const s = createMatchState({ seed: 3 });
+  setupDeadWall(s);
+  s.players[0].hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '2z', '3z', '4z'];
+  s.pool.counts = { '9s': 3 };
+  s.planDraws[0] = ['9s', '9s', '9s'];
+  s.planDiscards[0] = ['1m', '2m', '3m'];
+
+  assert.equal(executeDrawStep(0, s), '9s');
+  noteDiscard(0, '1m', s);
+  assert.deepEqual(s.planDiscards[0], ['2m', '3m']);
+  assert.deepEqual(s.planDraws[0], ['9s', '9s']);
+
+  assert.equal(executeDrawStep(0, s), '9s');
+  noteDiscard(0, '3m', s);
+  assert.equal(s.planDiscards[0], null, 'a deviation cancels the rest of the script');
+  assert.equal(s.planDraws[0], null);
+});
+
+test('the Haitei anchor is forced for its owner and stolen by another drawer', () => {
+  const s = createMatchState({ seed: 4 });
+  setupDeadWall(s);
+  s.pool.counts = { '7s': 1 };
+  s.haiteiAnchor = { seat: 0, tile: '7s', calls: 0 };
+  assert.equal(executeDrawStep(0, s), '7s');
+  assert.equal(s.haiteiAnchor, null);
+
+  s.pool.counts = { '7s': 1 };
+  s.haiteiAnchor = { seat: 0, tile: '7s', calls: 0 };
+  assert.equal(executeDrawStep(1, s), '7s');
+  assert.equal(s.haiteiAnchor, null, 'an opponent drawing the final tile steals the anchor');
 });

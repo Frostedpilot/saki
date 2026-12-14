@@ -495,3 +495,20 @@ describe('renderPowerBadge', () => {
     expect(mount(renderPowerBadge(state(), { isYou: false })).querySelector('.power-badge__advice')).toBeNull();
   });
 });
+
+describe('phantom Riichi aura', () => {
+  test('a threat adds the aura class and label without changing the meter', () => {
+    const host = mount(
+      renderPowerBadge({
+        power: 'hisa',
+        active: true,
+        type: 'flow',
+        gauge: 42,
+        threat: true,
+      })
+    );
+    expect(host.querySelector('.power-badge')!.className).toContain('power-badge--threat');
+    expect(host.querySelector('.power-badge__threat')!.textContent).toContain('PHANTOM');
+    expect(host.querySelector('.power-badge__pct')!.textContent).toContain('42%');
+  });
+});

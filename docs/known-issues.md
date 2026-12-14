@@ -1214,6 +1214,29 @@ The server side is unchanged — resume is still genuinely unsupported, now hone
 
 ---
 
+## <a id="ki-25"></a>KI-25 ⏳ DEFERRED — reconnect resume is still unsupported
+
+**Status:** deliberately deferred while the power gaps are finished. The client
+now fails honestly (KI-10), but a dropped connection still ends the session.
+
+**What exists:** the client reconnects every 2 s; `Hello` mints a fresh token;
+`Table.onHumanDisconnect` sets `substituted[seat]` and a bot plays the pending
+action; when every human is gone the room is deleted immediately.
+
+**What resume needs:**
+- a persistent session token stored client-side and validated on `Hello`;
+- a token → room/seat registry, plus a grace period before room teardown;
+- rebinding the new socket to the old seat and clearing the bot substitution;
+- a full snapshot message (hand, melds, discards, scores, dora, wall count,
+  phase, current prompt, turn timer) because the client normally learns state
+  only from incremental events;
+- a product decision on pause-vs-bot-takeover and mid-action resume.
+
+This is an architectural feature, not a wiring fix. Until it lands, the KI-10
+lobby fallback remains the correct behaviour.
+
+---
+
 ## <a id="ki-11"></a>KI-11 ✅ FIXED — very large files that carried whole subsystems now have seams
 
 | File | Lines | Concern |

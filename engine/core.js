@@ -10,6 +10,7 @@ const TrajectoryPlanner = require('./powers/trajectoryPlanner');
 const { FlowManager } = require('./powers/flowManager');
 const { dispatcher } = require('./powers/index');
 const { createRNG } = require('./rng');
+const { norm } = require('./tiles');
 
 function createMatchState({ seed = 1, nSeats = 4 } = {}) {
   const rng = createRNG(seed);
@@ -23,6 +24,19 @@ function createMatchState({ seed = 1, nSeats = 4 } = {}) {
     players: Array.from({ length: nSeats }, (_, i) => ({ seat: i, hand: [], melds: [], discards: [] })),
     deadWall: [], // 14 wanpai tiles (Phase 1)
     turn: 0,
+    // Power draw reservations. `pendingDraw[seat]` is a single trapped tile
+    // (Hisa T2); `planDraws[seat]` is a short forced-draw sequence (Yuuki T4).
+    // The tiles stay in `pool.counts` until drawn, so wall counts and
+    // conservation stay honest while other seats are forbidden from taking
+    // them first.
+    pendingDraw: Array.from({ length: nSeats }, () => null),
+    trapDiscard: Array.from({ length: nSeats }, () => null),
+    planDraws: Array.from({ length: nSeats }, () => null),
+    planDiscards: Array.from({ length: nSeats }, () => null),
+    planYaku: Array.from({ length: nSeats }, () => null),
+    // Koromo T4: the hard Haitei anchor. `calls` counts opponent open melds;
+    // at 0 calls the tile is held back as the final live draw.
+    haiteiAnchor: null,
   };
 }
 
@@ -66,10 +80,87 @@ function dealHands(state) {
 }
 
 // Phase 2: canonical draw step (Spec §7). Returns drawn tile or null.
+//
+// Power reservations are honoured before the weighted sample:
+//   - `pendingDraw` (Hisa T2) is one trapped tile for a chosen opponent.
+//   - `planDraws` (Yuuki T4) is a three-draw tenpai script.
+//   - `haiteiAnchor` (Koromo T4) is held back as the final live tile at 0
+//     opponent calls; 1–2 calls fall back to the weighted draw.
+// The reserved tiles stay in the pool counts until drawn, so conservation and
+// the wall counter remain correct. Other seats are simply weighted to zero for
+// them, and a genuine exhaustion fallback still draws if every weight is zero.
+function cancelPlan(seat, state) {
+  if (state.planDraws) state.planDraws[seat] = null;
+  if (state.planDiscards) state.planDiscards[seat] = null;
+  if (state.planYaku) state.planYaku[seat] = null;
+}
+
+function takePendingDraw(seat, state) {
+  const pending = state.pendingDraw && state.pendingDraw[seat];
+  if (!pending || !pending.tile) return null;
+  state.pendingDraw[seat] = null;
+  if (state.pool.get(pending.tile) <= 0) return null;
+  state.pool.decrement(pending.tile);
+  if (pending.trap && state.trapDiscard) state.trapDiscard[seat] = pending.tile;
+  return pending.tile;
+}
+
+function takePlannedDraw(seat, state) {
+  const plan = state.planDraws && state.planDraws[seat];
+  if (!Array.isArray(plan) || plan.length === 0) return null;
+  const tile = plan[0];
+  if (state.pool.get(tile) <= 0) {
+    cancelPlan(seat, state);
+    return null;
+  }
+  state.pool.decrement(tile);
+  plan.shift();
+  if (plan.length === 0) state.planDraws[seat] = null;
+  return tile;
+}
+
+function takeHaiteiAnchor(seat, state) {
+  const anchor = state.haiteiAnchor;
+  if (!anchor || !anchor.tile) return null;
+  if (state.pool.total() !== 1) return null;
+  state.haiteiAnchor = null;
+  if (anchor.calls > 0) return null; // counterplay weakened it to a normal draw
+  if (anchor.seat !== seat) return null; // an opponent took the final tile
+  if (state.pool.get(anchor.tile) <= 0) return null;
+  state.pool.decrement(anchor.tile);
+  return anchor.tile;
+}
+
+function suppressReserved(weights, drawSeat, state) {
+  for (let s = 0; s < (state.players ? state.players.length : 0); s++) {
+    if (s === drawSeat) continue;
+    const pending = state.pendingDraw && state.pendingDraw[s];
+    if (pending && pending.tile) weights[pending.tile] = 0;
+    const plan = state.planDraws && state.planDraws[s];
+    if (Array.isArray(plan)) {
+      for (const tile of plan) weights[tile] = 0;
+    }
+  }
+  const anchor = state.haiteiAnchor;
+  if (anchor && anchor.calls === 0 && anchor.seat !== drawSeat && anchor.tile) {
+    weights[anchor.tile] = 0;
+  }
+}
+
 function executeDrawStep(seat, state) {
   const player = state.players[seat];
+  const forced = takePendingDraw(seat, state) || takePlannedDraw(seat, state) || takeHaiteiAnchor(seat, state);
+  if (forced !== null) {
+    player.hand.push(forced);
+    // A scripted draw that already reaches tenpai/agari ends the script; the
+    // remaining planned discard would only risk breaking the shape.
+    if (TrajectoryPlanner.shantenOf(player.hand) <= 0) cancelPlan(seat, state);
+    state.powers.onPostDraw(seat, forced, state);
+    return forced;
+  }
   const trajectory = TrajectoryPlanner.getActiveTrajectory(player.hand, state.pool);
   const weights = state.powers.computeDrawWeights(seat, state, trajectory);
+  suppressReserved(weights, seat, state);
   let drawnTile = state.pool.sample(weights);
   if (drawnTile === null && state.pool.total() > 0) {
     // A power can make every live kind weight-zero (e.g. a filter applied when
@@ -81,6 +172,26 @@ function executeDrawStep(seat, state) {
   player.hand.push(drawnTile);
   state.powers.onPostDraw(seat, drawnTile, state);
   return drawnTile;
+}
+
+// Commit a discard against the power scripts. A trapped tile is cleared after
+// the target discards anything; a T4 scripted discard advances the plan, and
+// any deviation cancels the rest of the script (this is what protects human
+// agency: the server never forces a human's discard).
+function noteDiscard(seat, tile, state) {
+  if (state.trapDiscard) state.trapDiscard[seat] = null;
+  const plan = state.planDiscards && state.planDiscards[seat];
+  if (!Array.isArray(plan) || plan.length === 0) return;
+  if (norm(plan[0]) === norm(tile)) {
+    plan.shift();
+    if (plan.length === 0) {
+      state.planDiscards[seat] = null;
+      if (state.planDraws) state.planDraws[seat] = null;
+      if (state.planYaku) state.planYaku[seat] = null;
+    }
+  } else {
+    cancelPlan(seat, state);
+  }
 }
 
 // Phase 2b: rinshan-slot exchange (Slot Reserver primitive, Spec §5.2).
@@ -113,4 +224,13 @@ function sampleRinshan(state, slotIdx, weightOf) {
   return t;
 }
 
-module.exports = { createMatchState, setupDeadWall, dealHands, executeDrawStep, exchangeDeadWallSlot, sampleRinshan };
+module.exports = {
+  createMatchState,
+  setupDeadWall,
+  dealHands,
+  executeDrawStep,
+  exchangeDeadWallSlot,
+  sampleRinshan,
+  noteDiscard,
+  cancelPlan,
+};

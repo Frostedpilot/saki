@@ -15,6 +15,7 @@ const RIICHI_FLOW_DRAIN = 10; // drain 10% from each opponent on Riichi
 const UGLY_WAIT_FLOW = 15; // +15% for shifting to ugly wait
 const HELL_WAIT_FLOW = 30; // +30% for Riichi on 1-tile wait
 const CHAOS_SLAP_WEIGHT = 12.0; // T3: ~70% win on 1-tile wait
+const CHAOS_SLAP_DRAIN = 25; // T3: tsumo drains 25% from each opponent
 const HELL_DOMINANCE_WEIGHT = 17.0; // T4: 85% win on final draw
 const DAMAGE_MITIGATION = 0.5; // T4: 50% damage reduction
 
@@ -32,7 +33,8 @@ function classifyWait(hand, pool) {
   const waits = Object.keys(h.wait).sort();
   let liveCount = 0;
   for (const w of waits) {
-    const c = pool ? (pool.get(w) || 0) + (pool.get(w.replace(/^5/, '0')) || 0) : 4;
+    const aka = w.replace(/^5/, '0');
+    const c = pool ? (pool.get(w) || 0) + (aka !== w ? pool.get(aka) || 0 : 0) : 4;
     liveCount += c;
   }
   const isRyanmen =
@@ -66,6 +68,14 @@ function createHisaHooks(seat) {
         chaosSlap: TIER3_COST,
         hellDominance: TIER4_COST,
       },
+    },
+
+    // Perception Warper channel: the table treats Hisa as Riichi Tenpai for
+    // three turns without an actual declaration. The server turns this into a
+    // bot-defence bias and a visible aura; her own hand and riichi state are
+    // untouched.
+    isPhantomThreat() {
+      return tier1TurnsLeft > 0;
     },
 
     // Phase 2: draw weight hook.
@@ -153,17 +163,43 @@ function createHisaHooks(seat) {
       return { ok: true, event: { type: 'PHANTOM_INTIMIDATION', tier: 1 } };
     },
 
-    // T2: Jigoku Trap Forge — inject winning tile into opponent's draw.
+    // T2: Jigoku Trap Forge — reserve the last copy of the winning tile and
+    // inject it into the next live draw of the opponent who is furthest from
+    // tenpai (the best available proxy for "folding"). The tile stays in the
+    // pool until that draw, so conservation and the wall counter are honest.
     tryActivateTier2(state) {
       const flow = state.flow;
       if (!flow || !flow.canAfford(seat, TIER2_COST)) return { ok: false, reason: 'insufficient-flow' };
       const hand = getHand(state, seat);
       const waitInfo = classifyWait(hand, state.pool);
       if (waitInfo.type !== 'hell') return { ok: false, reason: 'precondition' };
+      const wait = waitInfo.waits[0];
+      const aka = wait.replace(/^5/, '0');
+      const live = (state.pool.get(wait) || 0) + (aka !== wait ? state.pool.get(aka) || 0 : 0);
+      if (live !== 1) return { ok: false, reason: 'not-last-copy' };
+      const trapTile = state.pool.get(wait) > 0 ? wait : aka;
+      const targets = [];
+      for (let k = 1; k <= 3; k++) {
+        const target = (seat + k) % 4;
+        const p = state.players && state.players[target];
+        if (!p || p.riichi) continue;
+        if (state.pendingDraw && state.pendingDraw[target]) continue;
+        if (state.planDraws && state.planDraws[target]) continue;
+        targets.push({ target, order: k, shanten: shantenOf(p.hand || []) });
+      }
+      if (!targets.length) return { ok: false, reason: 'no-target' };
+      targets.sort((a, b) => b.shanten - a.shanten || a.order - b.order);
+      const target = targets[0].target;
       flow.consume(seat, TIER2_COST);
       tier2Active = true;
-      // Return the trap tile info — engine handles injection
-      return { ok: true, trapTile: waitInfo.waits[0], event: { type: 'JIGOKU_TRAP_FORGE', tier: 2 } };
+      if (!Array.isArray(state.pendingDraw)) state.pendingDraw = [null, null, null, null];
+      state.pendingDraw[target] = { tile: trapTile, trap: true };
+      return {
+        ok: true,
+        trapTile,
+        target,
+        event: { type: 'JIGOKU_TRAP_FORGE', tier: 2, target },
+      };
     },
 
     // T3: Chaos Slap Tsumo — 70% win on ugly/hell wait for 3 turns.
@@ -274,13 +310,35 @@ function createHisaHooks(seat) {
 
     // Lifecycle: decrement durations.
     onTurnEnd(_state) {
-      if (tier1TurnsLeft > 0) tier1TurnsLeft--;
+      if (tier1TurnsLeft > 0) {
+        tier1TurnsLeft--;
+        if (tier1TurnsLeft === 0) tier1Active = false;
+      }
       if (tier3TurnsLeft > 0) tier3TurnsLeft--;
       if (tier4TurnsLeft > 0) tier4TurnsLeft--;
     },
 
-    // Settlement: damage mitigation on deal-in during T4.
-    onSettlement(result, _state) {
+    // Tempo Economist channel: while T4 is active, an opponent holding Hisa's
+    // winning tile gets a 4-second decision window. The table asks every
+    // registered power for the acting seat's clock and takes the shortest.
+    getTurnClock(state, actingSeat) {
+      if (!tier4Active || tier4TurnsLeft <= 0) return 10;
+      if (typeof actingSeat !== 'number' || actingSeat === seat) return 10;
+      const waitInfo = classifyWait(getHand(state, seat), state && state.pool);
+      if (waitInfo.type === 'none') return 10;
+      const opp = state && state.players && state.players[actingSeat];
+      if (!opp || !Array.isArray(opp.hand)) return 10;
+      return opp.hand.some((t) => waitInfo.waits.includes(norm(t))) ? 4 : 10;
+    },
+
+    // Settlement: T3 tsumo drains 25% Flow from every opponent; T4 mitigates
+    // Hisa's own deal-in damage by 50%.
+    onSettlement(result, state) {
+      if (tier3TurnsLeft > 0 && result && result.type === 'tsumo' && result.winner === seat) {
+        for (let i = 0; i < 4; i++) {
+          if (i !== seat && state && state.flow) state.flow.drainFlow(i, CHAOS_SLAP_DRAIN);
+        }
+      }
       if (tier4Active && result && result.type === 'ron' && result.from === seat) {
         return { scoreMultiplier: DAMAGE_MITIGATION };
       }
@@ -313,6 +371,7 @@ module.exports = {
     UGLY_WAIT_FLOW,
     HELL_WAIT_FLOW,
     CHAOS_SLAP_WEIGHT,
+    CHAOS_SLAP_DRAIN,
     HELL_DOMINANCE_WEIGHT,
     DAMAGE_MITIGATION,
   },

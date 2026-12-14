@@ -156,10 +156,10 @@ via Node's built-in test runner.
 
 ```bash
 npm test              # everything CI runs
-npm run test:engine   # 483 tests + 48 rule checks
-npm run test:server   # 176 server tests
+npm run test:engine   # 498 tests + 48 rule checks
+npm run test:server   # 181 server tests
 npm run test:scripts  # 9 dev-script tests
-npm run test:client   # 264 client tests + tsc type-check
+npm run test:client   # 265 client tests + tsc type-check
 npm run links         # markdown link check
 npm run smoke         # one short deterministic hand
 ```

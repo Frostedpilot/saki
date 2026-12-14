@@ -870,12 +870,12 @@ class Table {
   // can never starve or freeze a human's turn. A power may also shorten the
   // clock for the whole table (Yuuki's East-round 6s): take the shortest
   // positive value offered by any seat, not just the acting seat's own hook.
-  turnClockFor(_seat) {
+  turnClockFor(seat) {
     let seconds = 10;
     const powers = this.ctx && this.ctx.state && this.ctx.state.powers;
     if (powers && typeof powers.getTurnClock === 'function') {
       for (let s = 0; s < 4; s++) {
-        const v = powers.getTurnClock(s, this.ctx.state);
+        const v = powers.getTurnClock(s, this.ctx.state, seat);
         if (Number.isFinite(v) && v > 0) seconds = Math.min(seconds, v);
       }
     }
@@ -1127,6 +1127,9 @@ class Table {
           warnOnce('onTurnEnd', e);
         }
       }
+      // The threat aura is a boolean, not a gauge: push the expiry immediately
+      // so the table stops rendering it on the same discard that ended it.
+      if (h && typeof h.isPhantomThreat === 'function') this.broadcastPowerStatus();
     }
   }
 
@@ -1221,6 +1224,7 @@ class Table {
     me.lastDrawWasKan = false;
     me.discards.push(removed);
     this.recordJournal(seat, 'discard', removed);
+    if (typeof core.noteDiscard === 'function') core.noteDiscard(seat, removed, ctx.state);
     this.assertConserved(`after seat ${seat} discarded ${removed}`);
     // Suufon-renda accumulator and ippatsu expiry: shared bookkeeping.
     const discard = TC.resolveDiscard({
@@ -1408,11 +1412,43 @@ class Table {
     return [...me.hand.slice(0, idx), ...me.hand.slice(idx + 1)];
   }
 
+  // Hisa T1: the phantom Riichi aura gives bots a genbutsu set to fold into.
+  // The threat owner is excluded so Hisa never folds to her own aura.
+  phantomSafeTiles(seat) {
+    const state = this.ctx && this.ctx.state;
+    if (!state || !state.powers || typeof state.powers.phantomThreatSeats !== 'function') return null;
+    const threats = state.powers.phantomThreatSeats();
+    if (!threats.length) return null;
+    const safe = new Set();
+    for (const s of threats) {
+      if (s === seat) continue;
+      for (const d of this.ctx.players[s].discards || []) safe.add(norm(d));
+    }
+    return safe.size ? safe : null;
+  }
+
+  // A trapped tile (Hisa T2) or a scripted T4 discard (Yuuki) is mandatory for
+  // a CPU seat when it is still in hand and legal. Humans are never forced.
+  forcedDiscardTile(seat, me) {
+    const state = this.ctx && this.ctx.state;
+    if (!state) return null;
+    const trap = state.trapDiscard && state.trapDiscard[seat];
+    const plan = state.planDiscards && state.planDiscards[seat];
+    const wanted = trap || (Array.isArray(plan) ? plan[0] : null);
+    if (!wanted) return null;
+    const i = me.hand.findIndex((t) => norm(t) === norm(wanted));
+    return i >= 0 ? me.hand[i] : null;
+  }
+
   botDecision(seat, me, opts = {}) {
     const rand = () => this.decide.next();
     if (opts.kanChoice) return { type: 'Kan', kan: opts.kanChoice, tile: opts.kanChoice.tile };
     if (opts.wantTsumo) return { type: 'Tsumo' };
-    const di = H.botDiscard(me.hand, !!me.riichi, [], rand);
+    const forced = this.forcedDiscardTile(seat, me);
+    if (forced !== null) return { type: 'Discard', tile: forced };
+    const di = H.botDiscard(me.hand, !!me.riichi, [], rand, {
+      safeTiles: this.phantomSafeTiles(seat),
+    });
     const tile = me.hand[di];
     if (!me.riichi && me.melds.every((m) => !m.open)) {
       if (
@@ -1435,6 +1471,8 @@ class Table {
   async doOwnKan(seat, me, kan) {
     const ctx = this.ctx;
     const tile = kan.tile;
+    // A kan changes the closed shape; any T4 draw/discard script is void.
+    if (typeof core.cancelPlan === 'function') core.cancelPlan(seat, ctx.state);
 
     // Choke point: every kan passes through here regardless of whether it came
     // from a human, a bot, or a future caller. Kakan while in riichi is never
@@ -1668,6 +1706,51 @@ class Table {
     return Powers.settlePowerHook(this, result);
   }
 
+  beforeWinScore(result) {
+    return Powers.beforeWinScore(this, result);
+  }
+
+  // Yuuki T3: exchange the first dora indicator slot with another unseen
+  // dead-wall slot. Both tiles stay in the wall, so this is conservation-safe;
+  // the journal records the slot pair so replay can reproduce the indicators.
+  applyDoraSwap(swap) {
+    if (!swap || !Number.isInteger(swap.from) || !Number.isInteger(swap.to)) return false;
+    const ctx = this.ctx;
+    const dead = ctx && ctx.dead;
+    if (!Array.isArray(dead) || swap.from < 0 || swap.to < 0) return false;
+    if (swap.from >= dead.length || swap.to >= dead.length || swap.from === swap.to) return false;
+    [dead[swap.from], dead[swap.to]] = [dead[swap.to], dead[swap.from]];
+    for (let k = 0; k <= (ctx.kanCount || 0); k++) {
+      const slots = MF.doraIndicatorSlots(k);
+      if (!slots.revealed) continue;
+      if (swap.from === slots.dora) ctx.doraInd[k] = dead[swap.from];
+      if (swap.from === slots.ura) ctx.uraInd[k] = dead[swap.from];
+      if (swap.to === slots.dora) ctx.doraInd[k] = dead[swap.to];
+      if (swap.to === slots.ura) ctx.uraInd[k] = dead[swap.to];
+    }
+    ctx.state.doraIndicators = [...ctx.doraInd];
+    this.recordJournal(null, 'doraSwap', { from: swap.from, to: swap.to });
+    this.broadcast(P.evDoraIndicatorsUpdated({ doraIndicators: P.tilesToProtocol(ctx.doraInd) }));
+    console.log(`[bridge] DORA ALIGNMENT: indicator slot ${swap.from} <-> ${swap.to} (${norm(dead[swap.from])})`);
+    return true;
+  }
+
+  // Only a sole winner gets a pre-score power effect. In a double ron both
+  // hands complete on the same tile, and swapping the shared indicator would
+  // silently boost the other winner too.
+  applyBeforeWinPower(seat, isTsumo, winBy, dealer) {
+    const effects = this.beforeWinScore({
+      type: isTsumo ? 'tsumo' : 'ron',
+      winner: seat,
+      from: isTsumo ? undefined : winBy.from,
+      winTile: isTsumo ? undefined : winBy.tile,
+      isDealer: seat === dealer,
+    });
+    for (const effect of effects) {
+      if (effect && effect.doraSwap) this.applyDoraSwap(effect.doraSwap);
+    }
+  }
+
   // Fired when `caller` makes an open call (pon/chi/daiminkan). The caller's
   // `onOpenMeld` earns its own flow (Yuuki's first-five-turns bonus); every
   // other seat's `onOpponentMeld` observes the call (Koromo's Overdrive
@@ -1815,7 +1898,15 @@ class Table {
       }
     } else {
       const callStartTime = Date.now();
-      const di = H.botDiscard(me.hand, !!me.riichi, banned, () => this.decide.next());
+      const forced = this.forcedDiscardTile(seat, me);
+      let di;
+      if (forced !== null && !banned.some((b) => norm(b) === norm(forced))) {
+        di = me.hand.findIndex((t) => norm(t) === norm(forced));
+      } else {
+        di = H.botDiscard(me.hand, !!me.riichi, banned, () => this.decide.next(), {
+          safeTiles: this.phantomSafeTiles(seat),
+        });
+      }
       action = { type: 'Discard', tile: me.hand[di] };
       await botWait(callStartTime);
     }
@@ -1915,6 +2006,9 @@ class Table {
       }
 
       // Apply all payments first so every RoundWon shares the same final scores.
+      // A sole winner's pre-score power (Yuuki T3's dora alignment) runs before
+      // rescore() so the new indicator is already part of the han count.
+      if (wins.length === 1) this.applyBeforeWinPower(wins[0].seat, isTsumo, winBy, dealer);
       for (const w of wins) {
         const r = this.rescore(w.seat, w.flags);
         w.r = r;

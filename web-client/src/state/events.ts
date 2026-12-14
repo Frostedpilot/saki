@@ -477,6 +477,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
       if (spi.power) store.powers[spi.seat].power = spi.power;
       if (spi.armed_tier !== undefined) store.powers[spi.seat].armedTier = spi.armed_tier;
       if (spi.available_tiers !== undefined) store.powers[spi.seat].availableTiers = spi.available_tiers;
+      store.powers[spi.seat].threat = !!spi.threat;
     }
     store.notify();
     return;

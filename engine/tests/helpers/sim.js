@@ -2,7 +2,7 @@
 // Drives the real engine path: core.executeDrawStep -> PowerDispatcher
 // computeDrawWeights (self hooks + ALL field auras) -> DynamicPool.sample.
 // Each table gets an isolated PowerDispatcher so scenarios never bleed.
-const { createMatchState, setupDeadWall, executeDrawStep } = require('../../core');
+const { createMatchState, setupDeadWall, executeDrawStep, noteDiscard } = require('../../core');
 const { PowerDispatcher } = require('../../powers');
 
 // roster: [[seat, createHooksFn], ...]. Tables are isolated per instantiation.
@@ -98,6 +98,7 @@ function runTurn(state, seat, turn, opts = {}) {
   const idx = hand.indexOf(discarded);
   if (idx >= 0) hand.splice(idx, 1);
   state.players[seat].discards.push(discarded);
+  noteDiscard(seat, discarded, state);
   if (h.onTurnEnd) h.onTurnEnd(state);
 
   return { drawn, discarded, flowDelta };

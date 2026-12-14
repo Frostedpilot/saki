@@ -12,6 +12,8 @@
 //   ['draw',    seat, tile]            — a live-wall draw
 //   ['rinshan', seat, tile]            — a replacement draw, taken from the wanpai
 //   ['swap',    null, { slot, tile }]  — a power moved a live tile into a wanpai slot
+//   ['doraSwap', null, { from, to }]   — a power exchanged two dead-wall slots
+//                                        (Yuuki's dora-indicator alignment)
 //   ['discard', seat, tile]
 //   ['call',    seat, { kind, tiles, from, called }]
 // `kind` is chi|pon|daiminkan (open: `from` owns the river, `called` is their
@@ -152,6 +154,15 @@ function verifyKyoku(kyokuSeed, actions) {
       state.pool.decrement(tile);
       state.deadWall[slot] = tile;
       state.pool.counts[displaced] = (state.pool.counts[displaced] || 0) + 1;
+    } else if (type === 'doraSwap') {
+      const { from, to } = payload || {};
+      if (!Number.isInteger(from) || !Number.isInteger(to)) {
+        throw new Error(`replay: malformed doraSwap${at}`);
+      }
+      if (from < 0 || to < 0 || from >= state.deadWall.length || to >= state.deadWall.length) {
+        throw new Error(`replay: doraSwap slot out of range${at}`);
+      }
+      [state.deadWall[from], state.deadWall[to]] = [state.deadWall[to], state.deadWall[from]];
     } else if (type === 'discard') {
       const i = hands[seat].indexOf(payload);
       if (i < 0) throw new Error(`replay: discard ${payload} not in hand (seat ${seat})${at}`);

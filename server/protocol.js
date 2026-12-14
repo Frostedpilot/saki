@@ -235,7 +235,7 @@ function evPowerActivated({ player, power, tier, eventType }) {
   };
 }
 
-function evSuperpowerIndicator({ seat, active, gauge, description, power, armedTier, availableTiers, type }) {
+function evSuperpowerIndicator({ seat, active, gauge, description, power, armedTier, availableTiers, type, threat }) {
   return {
     SuperpowerIndicator: {
       seat,
@@ -246,6 +246,7 @@ function evSuperpowerIndicator({ seat, active, gauge, description, power, armedT
       power: power || '',
       armed_tier: armedTier !== undefined ? armedTier : 0,
       available_tiers: availableTiers || [],
+      ...(threat ? { threat: true } : {}),
     },
   };
 }

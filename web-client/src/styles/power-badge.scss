@@ -231,3 +231,16 @@
       inset 0 0 10px rgba(255, 105, 180, 0.5);
   }
 }
+
+/* Hisa T1: phantom Riichi aura (no real Riichi declaration). */
+.power-badge--threat {
+  border-color: rgba(168, 85, 247, 0.9);
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.75);
+}
+
+.power-badge__threat {
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #c084fc;
+}

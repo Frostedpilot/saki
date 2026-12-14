@@ -110,6 +110,8 @@ scores and the client derives final standings with `applyOkaUma` (mirroring
 > (`web-client/src/net/socket.ts`), but the server has no session resume — a new
 > `Hello` mints a fresh anonymous session, so the reconnected client holds a
 > stale `GameStore` and every action returns `InvalidAction`. Reload the page.
+> Resume is tracked as **KI-25** and deliberately deferred; see
+> [`docs/known-issues.md`](../docs/known-issues.md#ki-25).
 > The offline engine (`engine/game.js`) implements all five aborts, as does the
 > server. Oka/uma is applied client-side over the raw wire scores, and the
 > chombo-as-penalty path (a mangan paid by the offender) exists offline only —

@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const Y = require('../powers/rosters/yuuki');
 const { createMatchState, setupDeadWall } = require('../core');
+const { shantenOf } = require('../powers/trajectoryPlanner');
 
 function yuukiState(hand, seed = 101, flow = 0, bakaze = 1) {
   const s = createMatchState({ seed });
@@ -176,4 +177,58 @@ test('insufficient flow rejected for all tiers', () => {
   assert.equal(hooks.tryActivateTier2(s).ok, false);
   assert.equal(hooks.tryActivateTier3(s, true).ok, false);
   assert.equal(hooks.tryActivateTier4(s, 1).ok, false);
+});
+
+test('T2: filters opponent Riichi waits for exactly two draw steps', () => {
+  const s = yuukiState(SIMPLE_HAND, 30, 100, 2);
+  s.players[1].riichi = true;
+  s.players[1].riichiWaits = ['1z'];
+  const hooks = Y.createYuukiHooks(0);
+  assert.equal(hooks.tryActivateTier2(s).ok, true);
+  assert.equal(hooks.onPowerDraw('1z', s), 0);
+  assert.equal(hooks.onPowerDraw('2m', s), 1);
+  hooks.onPostDraw('2m', s);
+  hooks.onPostDraw('2m', s);
+  assert.equal(hooks.onPowerDraw('1z', s), 1, 'the filter expires after two draws');
+});
+
+test('T3: aligns the dora indicator with a dead-wall tile matching her hand', () => {
+  const s = yuukiState(SIMPLE_HAND, 31, 150, 1);
+  s.deadWall = ['1z', '1z', '1z', '1z', '1m', '2m', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '1s'];
+  s.players[0].hand = ['2m', '2m', '4p', '4p', '5m', '6m', '7m', '8m', '9m', '1p', '2p', '3p', '9s'];
+  s.players[0].melds = [];
+  s.kanCount = 0;
+  const hooks = Y.createYuukiHooks(0);
+  assert.equal(hooks.tryActivateTier3(s, true).ok, true);
+  const r = hooks.beforeWinScore({ type: 'tsumo', winner: 0 }, s);
+  assert.deepEqual(r.doraSwap, { from: 4, to: 6 });
+  assert.equal(r.event.type, 'DORA_ALIGNMENT');
+});
+
+test('T4: the planner reaches tenpai in three scripted draws', () => {
+  const hand = ['2m', '3m', '4m', '5m', '6m', '7m', '2p', '3p', '4p', '5s', '6s', '7s', '2z'];
+  const s = yuukiState(hand, 32, 150, 1);
+  const plan = Y.planTenpaiByTurn4(hand, s.pool);
+  assert.ok(plan, 'a plan should be found');
+  assert.equal(plan.draws.length, 3);
+  assert.equal(plan.discards.length, 3);
+  assert.equal(plan.reachedTenpai, true);
+  const h = [...hand];
+  for (let i = 0; i < 3; i++) {
+    h.push(plan.draws[i]);
+    h.splice(h.indexOf(plan.discards[i]), 1);
+  }
+  assert.equal(shantenOf(h), 0);
+});
+
+test('T4: activation installs the draw/discard script', () => {
+  const hand = ['2m', '3m', '4m', '5m', '6m', '7m', '2p', '3p', '4p', '5s', '6s', '2z', '9p'];
+  const s = yuukiState(hand, 33, 150, 1);
+  const hooks = Y.createYuukiHooks(0);
+  const res = hooks.tryActivateTier4(s, 1);
+  assert.equal(res.ok, true);
+  assert.equal(res.guaranteed, true);
+  assert.equal(s.planDraws[0].length, 3);
+  assert.equal(s.planDiscards[0].length, 3);
+  assert.equal(s.planYaku[0], 'tanyao');
 });

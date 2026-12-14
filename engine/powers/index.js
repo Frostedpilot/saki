@@ -180,17 +180,50 @@ class PowerDispatcher {
     }
     return weights;
   }
-  // Phase 2c: turn clock (default 10s)
-  getTurnClock(seat, state) {
+  // Phase 2c: turn clock (default 10s). `actingSeat` lets a table-wide power
+  // (Yuuki's East-round 6s) and a targeted power (Hisa's 4s pressure on the
+  // opponent holding her wait) share one dispatcher call.
+  getTurnClock(seat, state, actingSeat) {
     const h = this.hooksFor(seat);
     if (h.getTurnClock) {
       try {
-        return h.getTurnClock(state);
+        return h.getTurnClock(state, actingSeat);
       } catch (e) {
         warnHook('getTurnClock', seat, e);
       }
     }
     return 10;
+  }
+  // Perception Warper channel: Hisa T1's phantom Riichi aura is visible to the
+  // table (and to the bot defence policy) without changing her real riichi
+  // state. Returns the seats currently projecting the aura.
+  phantomThreatSeats() {
+    const seats = [];
+    for (const [seat, h] of this.registry) {
+      if (typeof h.isPhantomThreat !== 'function') continue;
+      try {
+        if (h.isPhantomThreat()) seats.push(seat);
+      } catch (e) {
+        warnHook('isPhantomThreat', seat, e);
+      }
+    }
+    return seats;
+  }
+  // Phase 3b: just before a win is scored. Settlement modifiers that must
+  // change the dora before the score is computed (Yuuki T3's indicator
+  // alignment) return a `doraSwap`; the table applies it to the dead wall.
+  beforeWinScore(result, state) {
+    const effects = [];
+    for (const [seat, h] of this.registry) {
+      if (typeof h.beforeWinScore !== 'function') continue;
+      try {
+        const r = h.beforeWinScore(result, state);
+        if (r && typeof r === 'object') effects.push({ seat, ...r });
+      } catch (e) {
+        warnHook('beforeWinScore', seat, e);
+      }
+    }
+    return effects;
   }
   // Phase 3
   onSettlement(result, state) {

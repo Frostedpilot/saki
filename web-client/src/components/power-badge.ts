@@ -17,19 +17,24 @@ export function renderPowerBadge(
   const onSelectTier = opts?.onSelectTier;
   const activeClass = state.active ? 'power-badge--active' : '';
   const youClass = isYou ? 'power-badge--is-you' : '';
+  const threatClass = state.threat ? 'power-badge--threat' : '';
   const charClass = `power-badge--${power.toLowerCase()}`;
+  const title = state.threat
+    ? `${state.description || `${power} power`} — Phantom Riichi aura`
+    : state.description || `${power} power`;
 
   // Normal-type powers are always-on passives outside the Flow economy: render
   // a passive pill instead of a meter + tier console.
   if (state.type === 'normal') {
     return html`
       <div
-        class="power-badge power-badge--passive ${charClass} ${activeClass} ${youClass}"
-        title="${state.description || `${power} (passive)`}"
+        class="power-badge power-badge--passive ${charClass} ${activeClass} ${youClass} ${threatClass}"
+        title="${title}"
       >
         <div class="power-badge__header">
           <span class="power-badge__icon">${state.active ? '⚡' : '✦'}</span>
           <span class="power-badge__name">${power}</span>
+          ${state.threat ? html`<span class="power-badge__threat">PHANTOM</span>` : ''}
           <span class="power-badge__pct power-badge__pct--passive">PASSIVE</span>
         </div>
         ${isYou && state.description ? html`<div class="power-badge__advice" title="${state.description}">${state.description}</div>` : ''}
@@ -55,12 +60,13 @@ export function renderPowerBadge(
 
   return html`
     <div
-      class="power-badge ${charClass} ${activeClass} ${youClass}"
-      title="${state.description || `${power} power (${gaugePct}% charged)`}"
+      class="power-badge ${charClass} ${activeClass} ${youClass} ${threatClass}"
+      title="${title} (${gaugePct}% charged)"
     >
       <div class="power-badge__header">
         <span class="power-badge__icon">${state.active ? '⚡' : '✦'}</span>
         <span class="power-badge__name">${power}</span>
+        ${state.threat ? html`<span class="power-badge__threat">PHANTOM</span>` : ''}
         <span class="power-badge__pct">${gaugePct}%</span>
       </div>
       <div class="power-badge__meter">

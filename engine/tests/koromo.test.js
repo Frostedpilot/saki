@@ -223,3 +223,20 @@ test('insufficient flow rejected', () => {
   assert.equal(hooks.tryActivateTier3(s, 15).ok, false);
   assert.equal(hooks.tryActivateTier4(s, 10).ok, false);
 });
+
+test('T4: activation installs a hard Haitei anchor and three calls steal it', () => {
+  const s = koromoState(TENPAI_HAND, 30, 150);
+  const hooks = K.createKoromoHooks(0);
+  const res = hooks.tryActivateTier4(s, 10);
+  assert.equal(res.ok, true);
+  assert.equal(s.haiteiAnchor.seat, 0);
+  assert.equal(s.haiteiAnchor.tile, res.anchorTile);
+  assert.equal(s.haiteiAnchor.calls, 0);
+
+  hooks.onOpponentMeld(1, s);
+  assert.equal(s.haiteiAnchor.calls, 1);
+  hooks.onOpponentMeld(2, s);
+  assert.equal(s.haiteiAnchor.calls, 2);
+  hooks.onOpponentMeld(3, s);
+  assert.equal(s.haiteiAnchor, null, 'the third call steals the anchor');
+});

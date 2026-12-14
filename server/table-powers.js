@@ -21,6 +21,8 @@ function syncPowerState(table) {
   state.bakaze = ctx.bakaze;
   state.dealer = ctx.dealer;
   state.doraIndicators = [...(ctx.doraInd || [])];
+  state.kanCount = ctx.kanCount;
+  state.rinshanIdx = ctx.rinshanIdx;
   if (Array.isArray(state.players)) {
     for (let s = 0; s < state.players.length; s++) {
       const p = state.players[s];
@@ -128,6 +130,11 @@ function broadcastPowerStatus(table) {
       const tiers = callHook(hooks, 'getTierInfo', state);
       availableTiers = Array.isArray(tiers) ? tiers : [];
     }
+    let threat = false;
+    if (hooks && typeof hooks.isPhantomThreat === 'function') {
+      const t = callHook(hooks, 'isPhantomThreat');
+      threat = !!t;
+    }
     table.broadcast(
       P.evSuperpowerIndicator({
         seat: s,
@@ -137,6 +144,7 @@ function broadcastPowerStatus(table) {
         description: desc,
         armedTier,
         availableTiers,
+        threat,
       })
     );
   }
@@ -345,6 +353,21 @@ function settlePowerHook(table, result) {
   return [];
 }
 
+// Runs before the winner's hand is scored. Yuuki T3 returns a dead-wall dora
+// swap; the table applies it before rescore() reads baseDora().
+function beforeWinScore(table, result) {
+  syncPowerState(table);
+  try {
+    if (typeof table.ctx.state.powers.beforeWinScore === 'function') {
+      const effects = table.ctx.state.powers.beforeWinScore(result, table.ctx.state);
+      return Array.isArray(effects) ? effects : [];
+    }
+  } catch (e) {
+    warnOnce('beforeWinScore', e);
+  }
+  return [];
+}
+
 module.exports = {
   syncPowerState,
   setArmedTier,
@@ -352,4 +375,5 @@ module.exports = {
   maybeActivateTurnPower,
   maybeActivateTier,
   settlePowerHook,
+  beforeWinScore,
 };

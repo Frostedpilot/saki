@@ -151,12 +151,15 @@ function createKoromoHooks(seat, persistent = {}) {
       const hand = getHand(state, seat);
       const wallLeft = state.pool ? state.pool.total() : 100;
 
-      // T4: Submerged Abyss — the reserved Haitei anchor is pinned as the very
-      // last live draw. Opponent melds steal it (three calls), which is the
-      // documented counterplay. This is a weight rather than a hard slot so
-      // tile conservation and the deterministic journal stay intact.
+      // T4: Submerged Abyss — the reserved Haitei anchor is held back as the
+      // very last live draw. At 0 opponent calls the engine forces it when
+      // Koromo is the final drawer; each call cuts the weighted fallback by
+      // 25%, and at 3 calls the anchor is stolen outright. Keeping this a
+      // weight for 1–2 calls (rather than a hard force) is the counterplay.
       if (tier4Active && p.secretAnchor && n === p.secretAnchor && counterplayCalls < 3) {
-        if (wallLeft <= 14) return 40.0;
+        if (wallLeft <= 14) {
+          return counterplayCalls === 0 ? 40.0 : 40.0 * (1 - 0.25 * counterplayCalls);
+        }
       }
 
       // T3: Haitei Gravity — Koromo's hand-advancing tiles at 2.5x
@@ -226,9 +229,16 @@ function createKoromoHooks(seat, persistent = {}) {
       return { flowDelta: -drain, koromoGain: drain };
     },
 
-    // Open meld counterplay: reduces T4 win rate by 25% per call.
-    onOpponentMeld(_opponentSeat) {
-      if (tier4Active) counterplayCalls++;
+    // Open meld counterplay: reduces T4 win rate by 25% per call, and at
+    // three calls the anchor is stolen outright.
+    onOpponentMeld(_opponentSeat, state) {
+      if (!tier4Active) return;
+      counterplayCalls++;
+      const anchor = state && state.haiteiAnchor;
+      if (anchor && anchor.seat === seat) {
+        anchor.calls = counterplayCalls;
+        if (counterplayCalls >= 3) state.haiteiAnchor = null;
+      }
     },
 
     // Late wall tenpai bonus: +25% flat flow.
@@ -303,6 +313,7 @@ function createKoromoHooks(seat, persistent = {}) {
         dora: ((state && state.doraIndicators) || []).map(DORA_NEXT),
       });
       p.secretAnchor = anchorTile;
+      if (state) state.haiteiAnchor = { seat, tile: anchorTile, calls: 0 };
       return { ok: true, anchorTile, event: { type: 'SUBMERGED_ABYSS', tier: 4, anchorTile } };
     },
 

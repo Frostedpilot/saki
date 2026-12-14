@@ -94,10 +94,25 @@ function tryRon(qp, disc, ctxShoot, players, dead, opts = {}) {
 
 // ------------------------------------------------------------- bot brains
 // rand: function returning [0,1) for decision randomness (default Math.random).
-function botDiscard(hand, riichiLocked, banned = [], rand = Math.random) {
+// opts:
+//   forcedTile — a trap/scripted tile that must be discarded when legal.
+//   safeTiles  — Set of genbutsu tiles against a phantom-Riichi threat; a bot
+//                that is not close to tenpai folds into this set.
+function botDiscard(hand, riichiLocked, banned = [], rand = Math.random, opts = {}) {
   if (riichiLocked) return hand.length - 1;
+  if (opts.forcedTile) {
+    const forcedIdx = hand.findIndex((t) => norm(t) === norm(opts.forcedTile));
+    if (forcedIdx >= 0 && !banned.includes(norm(hand[forcedIdx]))) return forcedIdx;
+  }
   const legal = hand.map((_, i) => i).filter((i) => !banned.includes(norm(hand[i])));
-  const pool = legal.length ? legal : hand.map((_, i) => i);
+  let pool = legal.length ? legal : hand.map((_, i) => i);
+  const safe = opts.safeTiles instanceof Set ? opts.safeTiles : null;
+  if (safe && safe.size) {
+    const safeIdx = pool.filter((i) => safe.has(norm(hand[i])));
+    // Fold when the hand is still far from tenpai; a 1-shanten hand keeps
+    // pushing most of the time. This is a bias, not a full takeover.
+    if (safeIdx.length && (shantenOf(hand) >= 2 || rand() < 0.6)) pool = safeIdx;
+  }
   if (rand() < 0.15) return pool[Math.floor(rand() * pool.length)];
   const seen = new Set(),
     uniqIdx = [];

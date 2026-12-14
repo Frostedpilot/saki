@@ -327,3 +327,69 @@ test('a rinshan win settles the power hook exactly once, in finishHand', async (
   await t.finishHand(0, out.winBy);
   assert.equal(settlements, 1, 'finishHand is the single settlement owner');
 });
+
+test('Hisa T1 phantom aura exposes genbutsu to the table', () => {
+  const hooks = createHisaHooks(0);
+  const t = makeTable({ registers: [[0, hooks]], flow: 100 });
+  t.ctx.players[0].hand = ['7p', '7p', '7p', '3s', '3s', '3s', '1m', '2m', '3m', '4p', '6p', '1z', '2z'];
+  assert.equal(hooks.tryActivateTier1(t.ctx.state, 8).ok, true);
+  t.ctx.players[0].discards = ['1m', '9p'];
+  const safe = t.phantomSafeTiles(1);
+  assert.ok(safe && safe.has('1m') && safe.has('9p'));
+  assert.equal(t.phantomSafeTiles(0), null, 'the aura owner never folds to herself');
+});
+
+test('Hisa T2 traps a CPU discard through botDecision', () => {
+  const t = makeTable();
+  t.ctx.state.trapDiscard = [null, '5z', null, null];
+  const me = t.ctx.players[1];
+  me.hand = ['5z', '1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '2z', '3z'];
+  const action = t.botDecision(1, me, {});
+  assert.equal(action.type, 'Discard');
+  assert.equal(action.tile, '5z');
+});
+
+test('Yuuki T3 dora alignment swaps the indicator and journals the slot pair', () => {
+  const yuu = createYuukiHooks(0);
+  const t = makeTable({ registers: [[0, yuu]], flow: 150 });
+  t.ctx.state.dealer = 0;
+  t.ctx.state.bakaze = 1;
+  t.ctx.dead = ['1z', '1z', '1z', '1z', '1m', '2m', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '1s'];
+  t.ctx.state.deadWall = t.ctx.dead;
+  t.ctx.doraInd = ['1m'];
+  t.ctx.state.doraIndicators = ['1m'];
+  t.ctx.players[0].hand = ['2m', '2m', '4p', '4p', '5m', '6m', '7m', '8m', '9m', '1p', '2p', '3p', '9s'];
+  assert.equal(yuu.tryActivateTier3(t.ctx.state, true).ok, true);
+
+  const journal = [];
+  t.recordJournal = (...args) => journal.push(args);
+  t.applyBeforeWinPower(0, true, { from: null }, 0);
+
+  assert.equal(t.ctx.dead[4], '3p');
+  assert.equal(t.ctx.doraInd[0], '3p');
+  assert.equal(t.ctx.state.doraIndicators[0], '3p');
+  assert.deepEqual(journal[0], [null, 'doraSwap', { from: 4, to: 6 }]);
+});
+
+test('turnClockFor passes the acting seat to targeted clock hooks', () => {
+  const t = makeTable({
+    registers: [[0, { getTurnClock: (_state, actingSeat) => (actingSeat === 1 ? 4 : 10) }]],
+  });
+  assert.equal(t.turnClockFor(1), 4);
+  assert.equal(t.turnClockFor(2), 10);
+});
+
+test('Yuuki T4 scripted draws flow through Table.drawTurn', async () => {
+  const { DynamicPool } = require('../../engine/powers/dynamicPool');
+  const { createRNG } = require('../../engine/rng');
+  const yuu = createYuukiHooks(0);
+  const t = makeTable({ registers: [[0, yuu]], flow: 150 });
+  t.ctx.state.pool = DynamicPool.full(createRNG(11));
+  t.ctx.state.dealer = 0;
+  t.ctx.state.bakaze = 1;
+  t.ctx.players[0].hand = ['2m', '3m', '4m', '5m', '6m', '7m', '2p', '3p', '4p', '5s', '6s', '2z', '9p'];
+  assert.equal(yuu.tryActivateTier4(t.ctx.state, 1).ok, true);
+  const planned = t.ctx.state.planDraws[0][0];
+  assert.equal(await t.drawTurn(0), planned);
+  assert.equal(t.ctx.players[0].hand.at(-1), planned);
+});

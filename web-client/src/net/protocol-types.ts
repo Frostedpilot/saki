@@ -140,6 +140,7 @@ export interface SuperpowerIndicatorEvent {
   description?: string;
   armed_tier?: number;
   available_tiers?: TierInfo[];
+  threat?: boolean;
 }
 
 export interface PowerActivatedEvent {

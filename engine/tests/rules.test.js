@@ -630,3 +630,12 @@ test('shantenWithMelds includes a closed kan instead of scoring a short hand', (
   assert.equal(H.shantenWithMelds(hand, melds), H.shantenOf(shape13));
   assert.equal(H.shantenWithMelds(hand, melds), 0, 'the kan completes the 13-tile shape');
 });
+
+test('replay: a doraSwap exchanges two dead-wall slots without touching the pool', () => {
+  const j = replay.createJournal(1);
+  replay.startKyoku(j, 1);
+  replay.record(j, null, 'doraSwap', { from: 4, to: 6 });
+  const out = replay.verifyJournal(j);
+  assert.equal(out.draws, 0);
+  assert.equal(out.discards, 0);
+});
