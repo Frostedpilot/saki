@@ -151,6 +151,14 @@ function createKoromoHooks(seat, persistent = {}) {
       const hand = getHand(state, seat);
       const wallLeft = state.pool ? state.pool.total() : 100;
 
+      // T4: Submerged Abyss — the reserved Haitei anchor is pinned as the very
+      // last live draw. Opponent melds steal it (three calls), which is the
+      // documented counterplay. This is a weight rather than a hard slot so
+      // tile conservation and the deterministic journal stay intact.
+      if (tier4Active && p.secretAnchor && n === p.secretAnchor && counterplayCalls < 3) {
+        if (wallLeft <= 14) return 40.0;
+      }
+
       // T3: Haitei Gravity — Koromo's hand-advancing tiles at 2.5x
       if (tier3Active && wallLeft <= 20) {
         const h = hairiOf(hand);
@@ -377,17 +385,27 @@ function createKoromoHooks(seat, persistent = {}) {
       return { activated: false, reason: 'invalid-tier' };
     },
 
-    // Settlement: check Haitei anchor win rate vs counterplay calls.
-    onSettlement(_result, _state) {
+    // Settlement: T3 caps an opponent's ron payout at Mangan; T4 reports the
+    // remaining Haitei win rate after counterplay calls. The server applies
+    // `payoutCap` to the actual transfer (table.js finishHand).
+    onSettlement(result, state) {
+      const effects = {};
+      if (tier3Active && result && result.type === 'ron' && result.winner !== seat) {
+        const winnerRiichi = !!(
+          state &&
+          state.players &&
+          state.players[result.winner] &&
+          state.players[result.winner].riichi
+        );
+        if (!winnerRiichi) effects.payoutCap = MANGAN_CAP;
+      }
       if (tier4Active) {
         // Each meld call reduces the win rate by 25%; 3+ calls steal the tile.
         const stolen = counterplayCalls >= 3;
-        return {
-          haiteiWinRate: stolen ? 0 : Math.max(0, 1.0 - counterplayCalls * 0.25),
-          counterplayCalls,
-        };
+        effects.haiteiWinRate = stolen ? 0 : Math.max(0, 1.0 - counterplayCalls * 0.25);
+        effects.counterplayCalls = counterplayCalls;
       }
-      return {};
+      return effects;
     },
 
     // Lifecycle: decrement durations.

@@ -42,6 +42,7 @@ function fakeStore(over: Record<string, any> = {}) {
       can_chi: false,
       can_pon: false,
       can_ron: false,
+      call_window: false,
     },
     // recorders
     hovered: [] as any[],
@@ -440,10 +441,19 @@ describe('renderActionBar', () => {
     expect(mount(renderActionBar(fakeStore())).querySelector('.action-bar')).toBeNull();
   });
 
-  test('PASS is always offered once something else is', () => {
+  test('PASS is offered during a call window', () => {
     const store = fakeStore();
     store.actions.can_chi = true;
+    store.actions.call_window = true;
     expect(btn(mount(renderActionBar(store)), 'PASS')).toBeTruthy();
+  });
+
+  test('PASS is not offered on your own turn', () => {
+    const store = fakeStore();
+    store.actions.can_tsumo = true;
+    const host = mount(renderActionBar(store));
+    expect(btn(host, 'TSUMO')).toBeTruthy();
+    expect(btn(host, 'PASS')).toBeNull();
   });
 
   test('offers only the calls the server allows', () => {
@@ -473,6 +483,21 @@ describe('renderActionBar', () => {
     btn(host, 'PON')!.dispatchEvent(new Event('click'));
     btn(host, 'CHI')!.dispatchEvent(new Event('click'));
     expect(store.calls).toEqual(['callPon', 'callChi']);
+  });
+
+  test('multiple chi shapes each get their own button', () => {
+    const store = fakeStore();
+    store.actions.can_chi = true;
+    store.actions.call_window = true;
+    store.actions.chi_options = [
+      [tile(1), tile(2)],
+      [tile(2), tile(4)],
+    ];
+    const host = mount(renderActionBar(store));
+    const chiButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent?.includes('CHI'));
+    expect(chiButtons).toHaveLength(2);
+    expect(chiButtons[0].textContent).toContain('2m3m');
+    expect(chiButtons[1].textContent).toContain('3m5m');
   });
 
   test('KAN defers tile resolution to the store (pendingKanIndex)', () => {

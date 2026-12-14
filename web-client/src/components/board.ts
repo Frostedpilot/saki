@@ -83,7 +83,7 @@ export function renderBoard(store: GameStore): TemplateResult {
 
   const renderPlayerFlowBar = (): TemplateResult => {
     const p = store.powers[store.yourSeat];
-    if (!p || p.power === 'none') return html``;
+    if (!p || p.power === 'none' || p.type === 'normal') return html``;
     const gauge = p.gauge ?? (p.active ? 100 : 33);
     const activeClass = p.active ? 'player-flow-bar--active' : '';
     return html`

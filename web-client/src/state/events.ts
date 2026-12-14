@@ -30,6 +30,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     store.riichiSticks = gs.riichi_sticks;
     store.scores = gs.scores;
     store.doraIndicators = gs.dora_indicators;
+    store.remainingTiles = 70;
     store.hand = sortTiles(gs.hand);
     store.drawnTile = null;
     store.discards = [[], [], [], []];
@@ -40,6 +41,9 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     store.isGameOver = false;
     store.currentTurn = store.dealerSeat;
     store.kuikaeBannedIndices = [];
+    store.lastDiscarderSeat = -1;
+    store.lastDiscard = null;
+    store.resetTurnActions();
     store.resetCalls();
     store.addLog(
       'turn',
@@ -55,6 +59,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     store.remainingTiles = td.remaining_tiles;
     store.drawnTile = td.tile;
     store.kuikaeBannedIndices = [];
+    store.actions.call_window = false;
     store.actions.can_discard = true;
     store.actions.can_tsumo = td.can_tsumo;
     store.actions.can_riichi = Boolean(td.can_riichi && !store.riichiDeclared[store.yourSeat]);
@@ -173,6 +178,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
   if ('CallAvailable' in ev) {
     const ca: CallAvailableEvent = ev.CallAvailable;
     store.actions.last_call_tile = ca.tile;
+    store.actions.call_window = true;
     store.actions.can_ron = false;
     store.actions.can_pon = false;
     store.actions.can_chi = false;
@@ -378,6 +384,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     const isYouWinner = winnerSeat === store.yourSeat;
     const prevScore = store.scores[store.yourSeat];
     store.scores = rw.scores;
+    store.riichiSticks = 0;
     const delta = (store.scores[store.yourSeat] || 0) - (prevScore || 0);
 
     const winnerName = isYouWinner ? 'You' : store.seats[winnerSeat]?.name || `CPU ${winnerSeat}`;
@@ -438,6 +445,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     const rd: RoundDrawEvent = ev.RoundDraw;
     const prevScore = store.scores[store.yourSeat];
     store.scores = rd.scores;
+    store.riichiSticks = rd.riichi_sticks ?? 0;
     const delta = (store.scores[store.yourSeat] || 0) - (prevScore || 0);
 
     const tenpaiSeats = (rd.tenpai || []).map((p: any) => store.playerToSeat(p));

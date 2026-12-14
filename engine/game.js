@@ -38,6 +38,7 @@ const { parseDiscardIndex } = require('./input');
 // definition each now — see engine/helpers.js.
 const {
   shantenOf,
+  shantenWithMelds,
   hairiOf,
   getWaits,
   clearTempFuritenOnDraw,
@@ -335,6 +336,7 @@ async function main() {
       hand: [],
       melds: [],
       discards: [],
+      discardsCalled: 0,
       riichi: false,
       doubleRiichi: false,
       ippatsu: false,
@@ -443,7 +445,7 @@ async function main() {
       ctx.riichiPool += RULES.riichiValue;
       // snapshot waits: later ankans must not change them (else chombo)
       pl.riichiWaits = locked13
-        ? getWaits({ hand: [...locked13], melds: [] }, P, dead, { dora: [], bakaze, jikaze: 1 })
+        ? getWaits({ hand: [...locked13], melds: pl.melds }, P, dead, { dora: [], bakaze, jikaze: 1 })
         : [];
       console.log(`  ${names[pl.id]} ${firstClass ? 'DOUBLE RIICHI' : 'RIICHI'}`);
       if (MF.abortEnabled(RULES.aborts, 'suuchaRiichi') && (P.every((p) => p.riichi) || forced('suucha-riichi'))) {
@@ -564,7 +566,14 @@ async function main() {
           console.log('  *** YOU ARE FURITEN (ron blocked) ***');
         const a = (await ask('  discard? (tile or index): ')).trim();
         di = parseDiscardIndex(a, me.hand);
-        if (!me.riichi && me.melds.every((m) => !m.open) && shantenOf(me.hand.filter((_, i) => i !== di)) === 0) {
+        if (
+          !me.riichi &&
+          me.melds.every((m) => !m.open) &&
+          shantenWithMelds(
+            me.hand.filter((_, i) => i !== di),
+            me.melds
+          ) === 0
+        ) {
           const q = (await ask('  declare riichi? (y/n): ')).trim();
           if (q.toLowerCase().startsWith('y') && canRiichi(scores[seat], wallFull.length)) {
             declare = true;
@@ -578,7 +587,13 @@ async function main() {
         // and declare riichi on a non-tenpai hand)
         di = botDiscard(me.hand, me.riichi, [], rand);
         if (!me.riichi && me.melds.every((m) => !m.open)) {
-          if (shantenOf(me.hand.filter((_, i) => i !== di)) === 0 && canRiichi(scores[seat], wallFull.length)) {
+          if (
+            shantenWithMelds(
+              me.hand.filter((_, i) => i !== di),
+              me.melds
+            ) === 0 &&
+            canRiichi(scores[seat], wallFull.length)
+          ) {
             const riichiP = RIICHI_ALWAYS ? 1 : 0.45;
             if (rand() < riichiP) {
               declare = true;
@@ -787,7 +802,7 @@ async function main() {
               tenhou: false,
             };
             const att = tryRon(qp, kt, cs, P, dead, { chankan: true });
-            if (att.win && att.r.yaku['国士無双'] !== undefined) {
+            if (att.win && (att.r.yaku['国士無双'] !== undefined || att.r.yaku['国士無双十三面待ち'] !== undefined)) {
               ckWin = q;
               ckR = att.r;
               break;
@@ -808,12 +823,11 @@ async function main() {
           me.melds.push({ tiles, open: false, type: 'kan' });
           console.log(`  ${names[turn]} CLOSED KAN ${kt}`);
         }
-        revealKanDora();
-        ctx.dora = baseDora();
-        console.log(`  new dora=${ctx.dora}`);
         callsMade++;
         clearAllIppatsu(P);
         kansBy[turn]++;
+        // Suukaikan is checked before the dora flip on both front-ends: an
+        // aborting fourth kan must not reveal a dora for a hand that is void.
         if (suukaikanAbort(kansBy)) {
           return {
             end: true,
@@ -821,6 +835,9 @@ async function main() {
             winBy: { type: 'abort', reason: `SUUKAIKAN (four kans: ${kansBy.join('/')})` },
           };
         }
+        revealKanDora();
+        ctx.dora = baseDora();
+        console.log(`  new dora=${ctx.dora}`);
         if (kanCount >= RULES.maxKan) console.log('  four kans by one player - play continues');
         if (rinshanIdx >= RULES.rinshanSlots) {
           console.log('  no rinshan tiles left');
@@ -847,6 +864,33 @@ async function main() {
         }
         if (overtime && trs.isAgari && trs.han > 0 && me.id === HUMAN)
           console.log('  shibari: rinshan win under 2 han - passing');
+        // A rinshan draw can complete another kan. Offer the normal drawn-turn
+        // actions (kan/riichi/discard) instead of forcing a discard.
+        const nextKan = TC.kanOptions(me, { kanCount, rinshanIdx });
+        if (nextKan.canKan) {
+          const kanTurnStart = {
+            firstDraw: false,
+            isLastDraw: false,
+            tsumoFlags: { tsumo: true, kan: true, last: false, tenhou: false },
+          };
+          const action = await this.chooseTurnAction(seat, {
+            turnStart: kanTurnStart,
+            turnStartTime: 0,
+            drawn: rt,
+            tsumoScore: trs,
+            wantTsumo: false,
+            tsumoReason: null,
+            kan: nextKan,
+          });
+          if (action.type === 'Kan') return this.doOwnKan(seat, me, action.kan);
+          if (action.type === 'Riichi') this.declareRiichi(seat, action.riichiFirst);
+          const disc = this.executeDiscard(seat, action.tile);
+          if (disc && disc.error) return this.onDiscardError(seat, disc.error);
+          await this.afterDiscard(seat, { action });
+          const nextCall = await this.resolveCallWindow(seat, disc.tile, { houtei: wallFull.length === 0 });
+          if (nextCall) return nextCall;
+          return { end: false, next: (seat + 1) % 4 };
+        }
         // no rinshan win -> must discard from the current hand
         return cliFinishDiscard(seat);
       },
@@ -971,6 +1015,7 @@ async function main() {
             }
             tiles.push(disc);
             me.discards.pop();
+            me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[q].melds.push({ tiles, open: true, type: 'kan' });
             console.log(`  ${names[q]} DAIMINKAN ${disc}`);
             callsMade++;
@@ -1006,6 +1051,33 @@ async function main() {
               if (trs.isAgari && (trs.yakuman > 0 || trs.han >= minHan)) {
                 return { end: true, winner: q, winBy: tsumoWin(P[q], q, trs, true, false) };
               }
+              const nextKan = TC.kanOptions(P[q], { kanCount, rinshanIdx });
+              if (nextKan.canKan) {
+                const kanTurnStart = {
+                  firstDraw: false,
+                  isLastDraw: false,
+                  tsumoFlags: { tsumo: true, kan: true, last: false, tenhou: false },
+                };
+                const action = await cliAdapter.chooseTurnAction(q, {
+                  turnStart: kanTurnStart,
+                  turnStartTime: 0,
+                  drawn: rt,
+                  tsumoScore: trs,
+                  wantTsumo: false,
+                  tsumoReason: null,
+                  kan: nextKan,
+                });
+                if (action.type === 'Kan') return cliAdapter.doOwnKan(q, P[q], action.kan);
+                if (action.type === 'Riichi') cliAdapter.declareRiichi(q, action.riichiFirst);
+                const dk = cliAdapter.executeDiscard(q, action.tile);
+                if (dk && dk.error) return cliAdapter.onDiscardError(q, dk.error);
+                await cliAdapter.afterDiscard(q, { action });
+                const nextK = await cliAdapter.resolveCallWindow(q, dk.tile, {
+                  houtei: wallFull.length === 0,
+                });
+                if (nextK) return nextK;
+                return { end: false, next: (q + 1) % 4 };
+              }
             } else console.log('  no rinshan tiles left');
             const dc = await discardAfterCall(P[q], q, jikazeOf, ask);
             const hitsD = await collectRon(dc, q, { houtei: wallFull.length === 0, minHan });
@@ -1028,6 +1100,7 @@ async function main() {
             }
             tiles.push(disc);
             me.discards.pop();
+            me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[q].melds.push({ tiles, open: true, type: 'pon' });
             console.log(`  ${names[q]} PON ${disc}`);
             callsMade++;
@@ -1065,6 +1138,7 @@ async function main() {
               tiles.push(P[nx].hand.splice(i, 1)[0]);
             }
             me.discards.pop();
+            me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[nx].melds.push({ tiles, open: true, type: 'chi' });
             console.log(`  ${names[nx]} CHI ${disc} [${o}]`);
             callsMade++;
@@ -1195,7 +1269,9 @@ async function main() {
         dc = pl.hand.splice(d2, 1)[0];
       }
       pl.discards.push(dc);
+      pl.lastDrawn = null;
       pl.ippatsu = false;
+      assertConserved(`after ${names[seat]} discarded ${dc} (after call)`);
       console.log(`  ${names[seat]} cut ${dc} (sh=${shantenOf(pl.hand)})`);
       return dc;
     }
@@ -1226,6 +1302,11 @@ async function main() {
       riichiCarry = ctx.riichiPool; // sticks stay on the table
       console.log(`scores: ${scores.join('/')} (honba ${honba}, carry ${riichiCarry})`);
       applyFlow(MF.handOutcome({ kind: 'chombo', dealer }));
+      const bustChombo = MF.bustOutSeat(scores);
+      if (bustChombo >= 0) {
+        console.log(`TOBI BUST-OUT (${names[bustChombo]}) - match over`);
+        matchOver = true;
+      }
     } else if (winBy && winBy.type === 'abort') {
       console.log(`\n*** ABORTIVE DRAW (${winBy.reason}) ***`);
       riichiCarry = ctx.riichiPool;

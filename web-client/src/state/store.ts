@@ -66,6 +66,7 @@ export interface AvailableActions {
   can_pon: boolean;
   can_kan: boolean;
   can_ron: boolean;
+  call_window?: boolean;
   last_call_tile?: ProtocolTile;
   chi_options: ProtocolTile[][];
   pon_options: ProtocolTile[][];
@@ -149,6 +150,7 @@ export class GameStore {
     can_pon: false,
     can_kan: false,
     can_ron: false,
+    call_window: false,
     chi_options: [],
     pon_options: [],
   };
@@ -205,6 +207,13 @@ export class GameStore {
 
   private onTurnClockExpired(): void {
     if (!this.actions.can_discard) return; // opponent's turn, or a call window
+    // A timeout while choosing a riichi discard declines riichi and plays
+    // tsumogiri; otherwise the clock could accidentally declare on an
+    // unselected tile.
+    if (this.isRiichiMode) {
+      this.isRiichiMode = false;
+      this.riichiCandidateIndices.clear();
+    }
     const tile = this.drawnTile ?? this.hand[this.hand.length - 1] ?? null;
     if (!tile) return;
     this.addLog('turn', `Turn clock expired — auto-discarded ${tileToFace(tile)}.`);
@@ -427,13 +436,16 @@ export class GameStore {
 
   public computeRiichiCandidates(): void {
     this.riichiCandidateIndices.clear();
-    // Riichi requires a closed hand; an open tenpai hand must never get
-    // riichi highlights or enter riichi mode.
-    if ((this.melds[this.yourSeat] || []).length > 0) return;
+    // Riichi requires a closed hand. A closed kan (Ankan) is still closed —
+    // riichi after an ankan is legal — while pon/chi/kakan/daiminkan open it.
+    const melds = this.melds[this.yourSeat] || [];
+    const closed = (m: PlayerMeld) => /^ankan$|^closedkan$/i.test(String(m.callType || ''));
+    if (melds.some((m) => !closed(m))) return;
+    const meldTiles = melds.flatMap((m) => m.tiles.slice(0, m.tiles.length === 4 ? 3 : m.tiles.length));
     const allTiles = [...this.hand, ...(this.drawnTile ? [this.drawnTile] : [])];
     for (let i = 0; i < allTiles.length; i++) {
       const remaining = allTiles.filter((_, idx) => idx !== i);
-      if (shantenOfTiles(remaining) === 0) {
+      if (shantenOfTiles([...remaining, ...meldTiles]) === 0) {
         this.riichiCandidateIndices.add(i);
       }
     }
@@ -636,7 +648,14 @@ export class GameStore {
 
   public getTenpaiWaits(handTiles?: ProtocolTile[]): Array<{ face: string; count: number }> {
     const tiles = handTiles || this.hand;
-    const h = hairiOfTiles(tiles);
+    // An open hand has fewer concealed tiles than 13. `syanten` needs the full
+    // 13-tile shape, so materialise each meld as its 3-tile equivalent (a kan
+    // contributes three for shape; its fourth copy is irrelevant here).
+    const melded = (this.melds[this.yourSeat] || []).flatMap((m) =>
+      m.tiles.slice(0, m.tiles.length === 4 ? 3 : m.tiles.length)
+    );
+    const analysis = [...tiles, ...melded];
+    const h = hairiOfTiles(analysis);
     if (h.now !== 0 || !h.wait) return [];
 
     const waits: Array<{ face: string; count: number }> = [];
@@ -747,6 +766,7 @@ export class GameStore {
     this.actions.can_pon = false;
     this.actions.can_kan = false;
     this.actions.can_ron = false;
+    this.actions.call_window = false;
     this.actions.chi_options = [];
     this.actions.pon_options = [];
     this.actions.last_call_tile = undefined;

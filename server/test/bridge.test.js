@@ -339,6 +339,7 @@ test('full bridge match (1 human + 3 CPU) completes with GameOver', { timeout: 9
     const gs = await client.nextWhere((m) => m.Event && m.Event.GameStarted);
     const g = gs.Event.GameStarted;
     assert.equal(g.hand.length, 13, 'dealt 13-tile hand');
+    assert.equal(g.round_number, 1, 'GameStarted round_number is one-based');
     assert.equal(g.scores.length, 4);
     console.log('[test] game started, waiting for GameOver');
 

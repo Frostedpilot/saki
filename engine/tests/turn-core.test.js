@@ -168,6 +168,13 @@ test('callCandidates: canOpen is per seat, so the CLI can keep human calls open'
   assert.equal(out.find((x) => x.seat === 3).pon, null);
 });
 
+test('callCandidates: a ronPredicate can restrict a ron window', () => {
+  const out = call({ 1: pl(RON_HAND) }, { ronPredicate: () => false });
+  assert.equal(out.find((x) => x.seat === 1).ron, null);
+  const allowed = call({ 1: pl(RON_HAND) }, { ronPredicate: () => true });
+  assert.ok(allowed.find((x) => x.seat === 1).ron);
+});
+
 test('callCandidates: chankan opens ron only', () => {
   const out = call(
     {

@@ -42,7 +42,7 @@ export function renderRoundModal(store: GameStore): TemplateResult {
                   style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 6px; border-left: 4px solid ${idx === 0 ? '#ffd700' : idx === 1 ? '#cbd5e1' : idx === 2 ? '#cd7f32' : 'transparent'};"
                 >
                   <div style="display: flex; align-items: center; gap: 10px;">
-                    <strong style="font-size: 1.1rem; color: #ffd700; width: 24px;">#${idx + 1}</strong>
+                    <strong style="font-size: 1.1rem; color: #ffd700; width: 24px;">#${p.place}</strong>
                     ${renderSakiCard({ character: p.character, placement: 'bottom' })}
                     <span style="font-weight: 600; color: #f1f5f9;">${p.name}</span>
                   </div>
@@ -52,7 +52,7 @@ export function renderRoundModal(store: GameStore): TemplateResult {
                   >
                     ${p.total > 0 ? '+' : ''}${Number.isInteger(p.total) ? p.total : p.total.toFixed(1)}
                     <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 400;">
-                      (${p.score} +${p.uma + p.oka})
+                      (${p.score} ${p.uma + p.oka >= 0 ? '+' : ''}${p.uma + p.oka})
                     </span>
                   </span>
                 </div>
@@ -88,10 +88,12 @@ export function renderRoundModal(store: GameStore): TemplateResult {
                 <div class="agari-hand">
                   <div class="agari-hand__tiles">
                     ${(() => {
-                      // player_hands[winner] may already include the winning tile
-                      // (ron). Drop exactly one matching copy so ron renders
-                      // 13 + win tile, never 14 + duplicate. Tsumo keeps all.
-                      let skipped = res.isTsumo;
+                      // `player_hands[winner]` is the 14-tile winning hand on a
+                      // tsumo (it includes the drawn tile) but the 13-tile
+                      // concealed hand on a ron. Remove exactly one copy of the
+                      // winning tile only for a tsumo, so every path renders
+                      // 13 tiles plus one highlighted winning tile.
+                      let skipped = !res.isTsumo;
                       return res.winningHand
                         .filter((t) => {
                           if (

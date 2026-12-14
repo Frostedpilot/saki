@@ -10,6 +10,18 @@ const {
 } = require('../core');
 const { PowerDispatcher } = require('../powers/index');
 
+test('Phase 2: a power that weights every live kind zero cannot strand the wall', () => {
+  const s = createMatchState({ seed: 1 });
+  setupDeadWall(s);
+  dealHands(s);
+  s.powers = new PowerDispatcher();
+  s.powers.register(0, { onPowerDraw: () => 0 });
+  const before = s.pool.total();
+  const drawn = executeDrawStep(0, s);
+  assert.equal(typeof drawn, 'string', 'fallback must draw rather than end the hand');
+  assert.equal(s.pool.total(), before - 1);
+});
+
 test('Phase 0/1: fresh state has 136, dead wall 14, hands 13 each', () => {
   const s = createMatchState({ seed: 1 });
   assert.equal(s.pool.total(), 136);

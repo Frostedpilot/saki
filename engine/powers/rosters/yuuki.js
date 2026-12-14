@@ -123,6 +123,13 @@ function createYuukiHooks(seat) {
       return { flowDelta: 0 };
     },
 
+    // Thematic accelerator: East-round blitz also shortens the table clock.
+    // Table.turnClockFor takes the shortest value offered by any seat, so this
+    // applies to all four players while Yuuki is seated.
+    getTurnClock(state) {
+      return isEastRound(state) ? 6 : 10;
+    },
+
     // T1: Quick Bite — connector bias for next draw.
     tryActivateTier1(state, turn) {
       const flow = state.flow;

@@ -70,7 +70,13 @@ function executeDrawStep(seat, state) {
   const player = state.players[seat];
   const trajectory = TrajectoryPlanner.getActiveTrajectory(player.hand, state.pool);
   const weights = state.powers.computeDrawWeights(seat, state, trajectory);
-  const drawnTile = state.pool.sample(weights);
+  let drawnTile = state.pool.sample(weights);
+  if (drawnTile === null && state.pool.total() > 0) {
+    // A power can make every live kind weight-zero (e.g. a filter applied when
+    // only filtered kinds remain). That must not end the hand with tiles still
+    // on the wall; fall back to an unweighted draw instead.
+    drawnTile = state.pool.sample();
+  }
   if (drawnTile === null) return null;
   player.hand.push(drawnTile);
   state.powers.onPostDraw(seat, drawnTile, state);

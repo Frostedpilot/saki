@@ -379,12 +379,13 @@ test('main: the same seed replays identically', () => {
 test('main: a natural kyuushu-kyuuhai abort settles correctly', () => {
   // The only one of the five abortive draws that bot-vs-bot play actually reaches:
   // across 40 seeded matches, suufon-renda, suukaikan, suucha-riichi and triple ron
-  // never fired at all, while kyuushu appeared on seed 2. So this is the one abort
-  // whose detection AND settlement can be pinned end to end; the rest are covered by
-  // `--demo-abort`, which forces the settlement but bypasses detection.
+  // never fired at all, while kyuushu appeared on a rare seed (now 49 after the
+  // ankan/aka scoring fixes changed one earlier match's RNG stream). So this is the
+  // one abort whose detection AND settlement can be pinned end to end; the rest are
+  // covered by `--demo-abort`, which forces the settlement but bypasses detection.
   //
   // It also guards the KI-22 fix: the declaration must report distinct kinds.
-  const out = play('--seed', '2', '--kyoku', '4');
+  const out = play('--seed', '49', '--kyoku', '4');
 
   assert.match(
     out,

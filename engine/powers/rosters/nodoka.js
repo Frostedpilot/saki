@@ -53,9 +53,10 @@ function findOptimalDiscard(hand, pool) {
 function createNodokaHooks(seat) {
   // Per-draw-turn state for tier durations
   let tier1TurnsLeft = 0;
+  let tier2Active = false;
+  let tier2TurnsLeft = 0;
   let tier3TurnsLeft = 0;
   let tier4TurnsLeft = 0;
-  let tier2Active = false;
 
   return {
     seat,
@@ -103,6 +104,18 @@ function createNodokaHooks(seat) {
         if (bridges.includes(n)) return 15.0;
       }
 
+      // T2: Safe Draw Matrix — if the hand holds no genbutsu against the
+      // opponents' rivers, sample only from their confirmed-safe tiles.
+      if (tier2TurnsLeft > 0) {
+        const safe = new Set();
+        for (const p of state.players || []) {
+          if (!p || p.seat === seat) continue;
+          for (const d of p.discards || []) safe.add(norm(d));
+        }
+        const hasSafe = hand.some((h) => safe.has(norm(h)));
+        if (!hasSafe && safe.size) return safe.has(norm(tile)) ? 8.0 : 0.0;
+      }
+
       // T1: Statistical Filter — isolated terminals/honors get 0.0
       if (tier1TurnsLeft > 0) {
         if (isDeadTerminalOrHonor(tile, hand)) return 0.0;
@@ -117,12 +130,21 @@ function createNodokaHooks(seat) {
       return 1.0;
     },
 
+    // Phase 1: flow generation — Human Stance 1.5/turn, Nodocchi 2.0/turn.
+    onFlowGeneration(state) {
+      const flow = state.flow ? state.flow.get(seat) : 0;
+      return isNodocchi(flow) ? NODOCCHI_BASE_FLOW : 1.5;
+    },
+
     // Phase 2: discard hook — flow adjustments based on discard quality.
     // Called with the FULL 14-tile hand (13 + drawn) that still contains the
     // discarded tile. In Human Stance the max-ukeire discard nets +2.0 flow
     // beyond the base; a sub-optimal gap > 3 drains 10 flow.
-    onDiscard(discard, state) {
-      const hand = getHand(state, seat); // 14-tile pre-discard hand
+    onDiscard(discard, state, opts = {}) {
+      // `opts.hand` is the 14-tile pre-discard snapshot supplied by the server;
+      // state.players[seat].hand has already lost the tile by the time the hook
+      // runs. Falling back to it keeps the engine simulator/tests working.
+      const hand = opts && Array.isArray(opts.hand) ? opts.hand : getHand(state, seat);
       const flow = state.flow ? state.flow.get(seat) : 0;
       const { tile: optimal, uke: optUke } = findOptimalDiscard(hand, state.pool);
       if (optimal !== null && norm(discard) === optimal) {
@@ -152,6 +174,7 @@ function createNodokaHooks(seat) {
       if (!flow || !flow.canAfford(seat, TIER2_COST)) return { ok: false, reason: 'insufficient-flow' };
       flow.consume(seat, TIER2_COST);
       tier2Active = true;
+      tier2TurnsLeft = 1;
       return { ok: true, event: { type: 'OPTIMAL_DISCARD_MATRIX', tier: 2 } };
     },
 
@@ -255,6 +278,10 @@ function createNodokaHooks(seat) {
     // Lifecycle: decrement tier durations per turn.
     onTurnEnd(_state) {
       if (tier1TurnsLeft > 0) tier1TurnsLeft--;
+      if (tier2TurnsLeft > 0) {
+        tier2TurnsLeft--;
+        if (tier2TurnsLeft === 0) tier2Active = false;
+      }
       if (tier3TurnsLeft > 0) tier3TurnsLeft--;
       if (tier4TurnsLeft > 0) tier4TurnsLeft--;
     },
@@ -271,6 +298,7 @@ function createNodokaHooks(seat) {
         if (state.flow) state.flow.consumeAll(seat);
       }
       tier2Active = false;
+      tier2TurnsLeft = 0;
     },
 
     // HUD Advice channel: real-time expected value recommendation
@@ -280,10 +308,11 @@ function createNodokaHooks(seat) {
     },
 
     // Expose internal state for testing
-    _state: () => ({ tier1TurnsLeft, tier2Active, tier3TurnsLeft, tier4TurnsLeft }),
+    _state: () => ({ tier1TurnsLeft, tier2Active, tier2TurnsLeft, tier3TurnsLeft, tier4TurnsLeft }),
     _resetTiers: () => {
       tier1TurnsLeft = 0;
       tier2Active = false;
+      tier2TurnsLeft = 0;
       tier3TurnsLeft = 0;
       tier4TurnsLeft = 0;
     },

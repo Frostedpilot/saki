@@ -490,3 +490,76 @@ describe('GameOver', () => {
     expect(store.scores).toEqual(finals);
   });
 });
+
+describe('tenpai hints with an open/closed meld', () => {
+  test('an ankan counts as a three-tile set for the wait calculation', () => {
+    const { store, socket } = makeStore();
+    socket.emit(
+      gameStarted({
+        hand: [0, 1, 2, 12, 13, 14, 24, 25, 26, 19].map((index) => ({ index, red_dora: false })),
+      })
+    );
+    // 123m 456p 789s + a 2s tanki; the ankan supplies the fourth set.
+    store.melds[0] = [
+      {
+        callType: 'Ankan',
+        calledTile: { index: 29, red_dora: false },
+        tiles: [29, 29, 29, 29].map((index) => ({ index, red_dora: false })),
+        calledIndex: -1,
+      },
+    ];
+    const waits = store.getTenpaiWaits();
+    expect(waits.map((w) => w.face)).toContain('2s');
+  });
+});
+
+describe('riichi candidates with a closed kan', () => {
+  const ankan = {
+    callType: 'Ankan',
+    calledTile: { index: 29, red_dora: false },
+    tiles: [29, 29, 29, 29].map((index) => ({ index, red_dora: false })),
+    calledIndex: -1,
+  };
+
+  test('an ankan is still a closed hand, so a tenpai discard is a candidate', () => {
+    const { store } = makeStore();
+    store.hand = [0, 1, 2, 12, 13, 14, 24, 25, 26, 19].map((index) => ({ index, red_dora: false }));
+    store.drawnTile = { index: 20, red_dora: false };
+    store.melds[0] = [ankan];
+    store.computeRiichiCandidates();
+    expect([...store.riichiCandidateIndices]).toContain(10);
+  });
+
+  test('an open pon is not a closed hand', () => {
+    const { store } = makeStore();
+    store.hand = [0, 1, 2, 12, 13, 14, 24, 25, 19].map((index) => ({ index, red_dora: false }));
+    store.drawnTile = { index: 20, red_dora: false };
+    store.melds[0] = [
+      {
+        callType: 'Pon',
+        calledTile: { index: 29, red_dora: false },
+        tiles: [29, 29, 29].map((index) => ({ index, red_dora: false })),
+      },
+    ];
+    store.computeRiichiCandidates();
+    expect(store.riichiCandidateIndices.size).toBe(0);
+  });
+});
+
+describe('turn clock in riichi selection', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  test('a timeout declines riichi and tsumogiris instead of declaring', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn());
+    store.isRiichiMode = true;
+    store.riichiCandidateIndices.add(9);
+    socket.emit({ TurnTimer: { seconds: 1 } });
+    vi.advanceTimersByTime(1000);
+    expect(store.isRiichiMode).toBe(false);
+    expect(store.riichiCandidateIndices.size).toBe(0);
+    expect(socket.sentRaw).toEqual([{ Action: { Discard: { tile: { index: 20 } } } }]);
+  });
+});

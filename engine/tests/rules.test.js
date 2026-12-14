@@ -346,6 +346,9 @@ test('nagashi: closed all-terminal discards only', () => {
   );
   assert.equal(H.isNagashi({ melds: [], discards: ['1m', '5p'] }), false);
   assert.equal(H.isNagashi({ melds: [], discards: [] }), false);
+  // A claimed discard disqualifies nagashi even though the called tile is no
+  // longer in the river: the hand was not left entirely untouched.
+  assert.equal(H.isNagashi({ melds: [], discards: ['1m', '9p'], discardsCalled: 1 }), false);
 });
 
 test('oka/uma placement is zero-sum with tie averaging', () => {
@@ -576,4 +579,54 @@ test('replay: a call that could not have happened throws', () => {
     replay.record(j, 0, 'call', { kind: 'pon' });
     assert.throws(() => replay.verifyJournal(j), /malformed call/);
   }
+});
+
+// ---- K. closed-kan scoring (the library encodes ankan as a two-tile furo) ----
+
+test('ankan keeps the hand menzen: riichi and menzen tsumo survive a closed kan', () => {
+  // 123m 456p 789s 22s, plus a closed kan of West. Serialising the kan as four
+  // tiles makes the pinned library treat the whole hand as open and drops both
+  // menzen yaku (and scores open-kan fu). The two-tile furo form keeps menzen.
+  const r = scoreHand(
+    ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s', '2s'],
+    [{ tiles: ['3z', '3z', '3z', '3z'], open: false, type: 'kan' }],
+    null,
+    true,
+    C({ riichi: true })
+  );
+  assert.equal(r.isAgari, true);
+  assert.ok(has(r, '立直'), `riichi yaku missing: ${JSON.stringify(r.yaku)}`);
+  assert.ok(has(r, '門前清自摸和'), `menzen tsumo missing: ${JSON.stringify(r.yaku)}`);
+  assert.equal(r.fu, 60, 'closed kan is 32 fu (plus base/tsumo), not open-kan 16');
+  assert.equal(r.ten, 4000);
+});
+
+test('ron on the red five keeps the aka-dora han', () => {
+  // 123m 456p 789s 22s + 34m, waiting 2m/5m. Winning on 0m must be treated as
+  // the physical red five; normalising it to 5m loses one han.
+  const hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s', '2s', '3m', '4m'];
+  const red = scoreHand(hand, [], '0m', false, C({}));
+  const plain = scoreHand(hand, [], '5m', false, C({}));
+  assert.equal(red.isAgari, true);
+  assert.ok(has(red, '赤ドラ'), `aka dora missing: ${JSON.stringify(red.yaku)}`);
+  assert.equal(red.han, plain.han + 1, 'red five adds exactly one han');
+});
+
+test('getWaits works for a closed-kan hand (tenpai is not lost with an ankan)', () => {
+  const p = {
+    hand: ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s'],
+    melds: [{ tiles: ['3z', '3z', '3z', '3z'], open: false, type: 'kan' }],
+    discards: [],
+    tempFuriten: false,
+  };
+  const waits = H.getWaits(p, [p], [], C({}));
+  assert.ok(waits.includes('2s'), `expected the 2s tanki wait, got ${JSON.stringify(waits)}`);
+});
+
+test('shantenWithMelds includes a closed kan instead of scoring a short hand', () => {
+  const hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s'];
+  const melds = [{ tiles: ['3z', '3z', '3z', '3z'], open: false, type: 'kan' }];
+  const shape13 = [...hand, '3z', '3z', '3z'];
+  assert.equal(H.shantenWithMelds(hand, melds), H.shantenOf(shape13));
+  assert.equal(H.shantenWithMelds(hand, melds), 0, 'the kan completes the 13-tile shape');
 });

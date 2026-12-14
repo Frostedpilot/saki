@@ -96,6 +96,7 @@ export function renderLobby(store: GameStore): TemplateResult {
                     <select
                       id="cpu-level-select"
                       aria-label="Bot difficulty"
+                      ?disabled=${store.yourSeat !== store.hostSeat}
                       style="background: #0f172a; color: #4ecca3; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; padding: 2px 8px; font-weight: 600; outline: none; cursor: pointer;"
                       .value=${store.cpuLevel}
                       @change=${handleCpuLevelChange}
@@ -127,6 +128,7 @@ export function renderLobby(store: GameStore): TemplateResult {
                           <select
                             id="power-select-${seat}"
                             aria-label="Seat ${seat} power"
+                            ?disabled=${store.yourSeat !== store.hostSeat}
                             .value=${store.powerSeats[seat] || 'none'}
                             @change=${(e: any) => handlePowerChange(seat, e.target.value)}
                           >
@@ -156,6 +158,8 @@ export function renderLobby(store: GameStore): TemplateResult {
                   <button
                     class="lobby-form__btn"
                     style="flex: 2; padding: 14px; font-size: 1.05rem;"
+                    ?disabled=${store.yourSeat !== store.hostSeat}
+                    title=${store.yourSeat !== store.hostSeat ? 'Only the host can start the match' : 'Start the match'}
                     @click=${() => {
                       store.setPowers(store.powerSeats);
                       store.startGame();

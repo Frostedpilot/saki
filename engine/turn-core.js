@@ -127,6 +127,10 @@ function callCandidates(input) {
   const wantRon = input.ron !== false;
   const minHan = input.minHan ?? 1;
   const chankan = !!input.chankan;
+  // Optional filter for a restricted ron window (the ankan kokushi chankan is
+  // the only one today). It receives the successful tryRon attempt so a caller
+  // can require a specific yaku without duplicating the candidate loop.
+  const ronPredicate = typeof input.ronPredicate === 'function' ? input.ronPredicate : null;
   const canOpen = typeof input.canOpen === 'function' ? input.canOpen : () => true;
   const allowChi = input.allowChi !== false;
   const kanCount = input.kanCount ?? 0;
@@ -146,7 +150,7 @@ function callCandidates(input) {
     let ronBlocked = null;
     if (wantRon) {
       const att = tryRon(qp, tile, input.scoreCtxFor(seat), players, dead, { chankan, minHan });
-      if (att.win) ron = att;
+      if (att.win && (!ronPredicate || ronPredicate(att, seat, qp))) ron = att;
       else if (att.blocked) ronBlocked = att;
     }
 

@@ -8,6 +8,32 @@ const core = require('../engine/core');
 const { RULES } = require('../engine/rules-config');
 const { warnOnce, callHook } = require('./hook-utils');
 
+// Power hooks read the match through `state`, not through Table's adapter ctx.
+// The two are not the same object: ctx.dealer / ctx.bakaze / ctx.doraInd are
+// updated by the turn loop, and state.players[].wind is only authoritative once
+// it is written here. Keep them in step before every hook dispatch; without
+// this, seat-wind yakuhai, Yuuki's dealer check and dora-reading passives all
+// see stale or undefined values.
+function syncPowerState(table) {
+  const ctx = table.ctx;
+  const state = ctx && ctx.state;
+  if (!state) return;
+  state.bakaze = ctx.bakaze;
+  state.dealer = ctx.dealer;
+  state.doraIndicators = [...(ctx.doraInd || [])];
+  if (Array.isArray(state.players)) {
+    for (let s = 0; s < state.players.length; s++) {
+      const p = state.players[s];
+      if (p) p.wind = P.jikazeOf(s, ctx.dealer);
+    }
+  }
+}
+
+function recordPowerEvent(table, seat, eventType) {
+  if (!table.lastPowerEvent) table.lastPowerEvent = ['', '', '', ''];
+  if (seat >= 0 && seat < 4) table.lastPowerEvent[seat] = eventType || '';
+}
+
 function setArmedTier(table, seat, tier) {
   if (seat >= 0 && seat < 4) {
     // Normal-type powers are fully automatic — nothing to arm, no cost.
@@ -119,6 +145,7 @@ function broadcastPowerStatus(table) {
 function maybeActivateTurnPower(table, seat) {
   const power = table.powerOf(seat);
   if (power === 'none') return;
+  syncPowerState(table);
   const hooks = table.ctx.state.powers ? table.ctx.state.powers.hooksFor(seat) : null;
   if (!hooks) return;
   const ctx = table.ctx;
@@ -134,6 +161,7 @@ function maybeActivateTurnPower(table, seat) {
         (activation.event && activation.event.type) ||
         (activation.result && activation.result.event && activation.result.event.type) ||
         'NORMAL_TRIGGER';
+      recordPowerEvent(table, seat, eventType);
       console.log(`[bridge] normal power ${power} triggered ${eventType} for seat ${seat}`);
       table.broadcast(
         P.evPowerActivated({
@@ -178,6 +206,7 @@ function maybeActivateTurnPower(table, seat) {
   if (activation && activation.activated) {
     const tier = activation.tier;
     const eventType = (activation.result && activation.result.event && activation.result.event.type) || `TIER_${tier}`;
+    recordPowerEvent(table, seat, eventType);
     console.log(`[bridge] ${power} activated ${eventType} (Tier ${tier}) for seat ${seat}`);
     table.broadcast(
       P.evPowerActivated({
@@ -196,6 +225,7 @@ function maybeActivateTurnPower(table, seat) {
 
 function maybeActivateTier(table, seat, kanCount) {
   const power = table.powerOf(seat);
+  syncPowerState(table);
   const hooks = table.ctx.state.powers ? table.ctx.state.powers.hooksFor(seat) : null;
   if (!hooks) return;
   const ctx = table.ctx;
@@ -226,6 +256,7 @@ function maybeActivateTier(table, seat, kanCount) {
         (activation.event && activation.event.type) ||
         (activation.result && activation.result.event && activation.result.event.type) ||
         'NORMAL_KAN';
+      recordPowerEvent(table, seat, eventType);
       console.log(`[bridge] normal power ${power} triggered ${eventType} (kan ${kanCount})`);
       table.broadcast(
         P.evPowerActivated({
@@ -286,6 +317,7 @@ function maybeActivateTier(table, seat, kanCount) {
     }
     console.log(`[bridge] ${power} tier ${tier} activated (kan ${kanCount})`);
     const eventType = (r && r.event && r.event.type) || `TIER_${tier}`;
+    recordPowerEvent(table, seat, eventType);
     table.broadcast(
       P.evPowerActivated({
         player: P.seatWind(seat, table.ctx.dealer),
@@ -304,14 +336,17 @@ function maybeActivateTier(table, seat, kanCount) {
 function settlePowerHook(table, result) {
   try {
     if (typeof table.ctx.state.powers.onSettlement === 'function') {
-      table.ctx.state.powers.onSettlement(result, table.ctx.state);
+      const effects = table.ctx.state.powers.onSettlement(result, table.ctx.state);
+      return Array.isArray(effects) ? effects : [];
     }
   } catch (e) {
     warnOnce('onSettlement', e);
   }
+  return [];
 }
 
 module.exports = {
+  syncPowerState,
   setArmedTier,
   broadcastPowerStatus,
   maybeActivateTurnPower,

@@ -121,8 +121,8 @@ function createHisaHooks(seat) {
     },
 
     // Discard hook: +15% flow when shifting to ugly wait.
-    onDiscard(discard, state) {
-      const hand = getHand(state, seat);
+    onDiscard(discard, state, opts = {}) {
+      const hand = opts && Array.isArray(opts.hand) ? opts.hand : getHand(state, seat);
       const newHand = hand.filter((_, i) => i !== hand.findIndex((t) => norm(t) === norm(discard)));
       const beforeWait = classifyWait(hand, state.pool);
       const afterWait = classifyWait(newHand, state.pool);

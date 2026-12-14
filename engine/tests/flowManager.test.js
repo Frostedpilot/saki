@@ -89,3 +89,12 @@ test('drain-mishap chain: alternating gain/drain stays in [0,150]', () => {
     }
   }
 });
+
+test('non-finite values cannot poison a gauge', () => {
+  const f = new FlowManager(1);
+  f.set(0, 40);
+  for (const v of [NaN, Infinity, -Infinity, undefined, 'x']) {
+    f.set(0, v);
+    assert.equal(f.get(0), 40, `set(${String(v)}) must be ignored`);
+  }
+});

@@ -124,7 +124,7 @@ class PowerDispatcher {
     if (h.onPowerDraw) {
       try {
         const w = h.onPowerDraw(tile, state, trajectory);
-        if (typeof w === 'number' && w >= 0) return w;
+        if (typeof w === 'number' && Number.isFinite(w) && w >= 0) return w;
       } catch (e) {
         warnHook('onPowerDraw', seat, e);
       }
@@ -194,15 +194,18 @@ class PowerDispatcher {
   }
   // Phase 3
   onSettlement(result, state) {
+    const effects = [];
     for (const [seat, h] of this.registry) {
       if (h.onSettlement) {
         try {
-          h.onSettlement(result, state);
+          const r = h.onSettlement(result, state);
+          if (r && typeof r === 'object') effects.push({ seat, ...r });
         } catch (e) {
           warnHook('onSettlement', seat, e);
         }
       }
     }
+    return effects;
   }
 }
 

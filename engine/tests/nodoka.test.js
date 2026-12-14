@@ -65,6 +65,17 @@ test('T2: optimal discard matrix activates', () => {
   assert.equal(s.flow.get(0), 50); // 100 - 50
 });
 
+test('T2: with no genbutsu in hand, only confirmed-safe draws stay live', () => {
+  const s = nodokaState(T1_HAND, 31, 100);
+  s.players[1].discards = ['9s'];
+  const hooks = N.createNodokaHooks(0);
+  hooks.tryActivateTier2(s);
+  assert.equal(hooks.onPowerDraw('9s', s), 8.0, 'the genbutsu tile is sampled');
+  assert.equal(hooks.onPowerDraw('1m', s), 0.0, 'non-safe tiles are excluded');
+  hooks.onTurnEnd(s);
+  assert.equal(hooks._state().tier2Active, false, 'the one-draw window closes');
+});
+
 test('T3: shanten compression — precondition requires shanten 1–2', () => {
   const s = nodokaState(T3_HAND, 4, 150);
   const hooks = N.createNodokaHooks(0);

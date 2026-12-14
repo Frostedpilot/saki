@@ -43,6 +43,14 @@ KINDS.forEach((k, i) => {
   KIND_ORDER[k] = i;
 });
 
+// Chankan on a closed kan is legal only for kokushi musou (the quad itself is
+// not a discard, so there is no ordinary ron window). The 13-sided form has a
+// different yaku key in the pinned library, so both spellings count.
+function isKokushiRon(attempt) {
+  const yaku = attempt && attempt.r && attempt.r.yaku;
+  return !!(yaku && (yaku['国士無双'] !== undefined || yaku['国士無双十三面待ち'] !== undefined));
+}
+
 // These used to be bare literals here and in engine/game.js, so the two rule
 // front-ends could drift apart silently. They come from RULES now, and
 // engine/tests/rules-config-parity.test.js fails if either file reintroduces a
@@ -103,6 +111,9 @@ class Table {
     this.powerSeats = room.powerSeats;
     this.armedTiers = [0, 0, 0, 0];
     this.persistentPowerState = [{}, {}, {}, {}];
+    // Last power event per seat in the current hand (e.g. RINSHAN_RESONANCE_TRIGGER,
+    // EV_SINGULARITY). Settlement hooks use the tag to recognise their own win.
+    this.lastPowerEvent = ['', '', '', ''];
     // Flow Gauge Economy (Spec §6): gauges persist across hands in a match.
     // Initialized once so Tier 1 is reachable in East-only demo; afterwards
     // playOneHand restores/saves instead of resetting to 50.
@@ -190,6 +201,19 @@ class Table {
     for (const s of this.mailbox.keys()) this.mailbox.set(s, []);
   }
 
+  // Remove call-window intents that were never consumed. A player can answer a
+  // CallAvailable just as the window closes; without this the queued Ron/Pon/Chi
+  // (or Pass) would sit in the mailbox and could be consumed by a later turn.
+  clearCallIntents() {
+    const callTypes = new Set(['Pass', 'Ron', 'Pon', 'Chi', 'Kan']);
+    for (const [seat, box] of this.mailbox.entries()) {
+      this.mailbox.set(
+        seat,
+        box.filter((b) => !callTypes.has(b.action.type))
+      );
+    }
+  }
+
   propose(seat, action) {
     const req = this.requests.get(seat);
     if (req && req.kinds.has(action.type)) {
@@ -226,9 +250,12 @@ class Table {
       return;
     }
     if (this.phase === PHASE.CALL_WINDOW) {
-      if (!this.requests.has(seat)) {
-        if (action.type === 'Pass') return;
-        this.sendError(seat, 'CallWindowClosed', 'call window closed or no call available');
+      // Only call-window intents may enter the mailbox. Do not require the
+      // request to be registered yet: CallAvailable is sent just before
+      // `request()` installs the waiter, so a fast client can legitimately
+      // answer in that gap. `request` drains the mailbox when it starts.
+      if (!['Pass', 'Ron', 'Pon', 'Chi', 'Kan'].includes(action.type)) {
+        this.sendError(seat, 'InvalidAction', `${action.type} is not valid in a call window`);
         return;
       }
     } else if (this.phase === PHASE.TURN_ACT || this.phase === PHASE.CALL_DISCARD) {
@@ -241,6 +268,14 @@ class Table {
       // the mailbox and be auto-consumed by a later call window.
       if (action.type === 'Ron' || action.type === 'Chi' || action.type === 'Pon') {
         this.sendError(seat, 'InvalidAction', `${action.type} is only valid in a call window`);
+        return;
+      }
+      // The post-call discard loop supports Riichi (a closed kan keeps the
+      // hand closed and discardAfterCall validates it), but not a further Kan:
+      // after-kan chains are handled by playPostKanTurn, and an open call has
+      // already opened the hand.
+      if (this.phase === PHASE.CALL_DISCARD && action.type === 'Kan') {
+        this.sendError(seat, 'InvalidAction', `${action.type} is not valid after a call`);
         return;
       }
     }
@@ -431,6 +466,8 @@ class Table {
       }
     }
     state.scores = this.scores;
+    state.bakaze = bakazeNum;
+    state.dealer = dealer;
     core.setupDeadWall(state);
     core.dealHands(state);
 
@@ -444,9 +481,16 @@ class Table {
       p.tempFuriten = false;
       p.riichiWaits = [];
       p.lastDrawn = null;
+      p.lastDrawWasKan = false;
+      p.discardsCalled = 0;
+      p.wasTenpai = false;
+      p.wind = P.jikazeOf(s, dealer);
       sortHand(p.hand);
       return p;
     });
+    state.bakaze = bakazeNum;
+    state.dealer = dealer;
+    this.lastPowerEvent = ['', '', '', ''];
 
     const initialIndicators = MF.doraIndicatorSlots(0);
     const ctx = {
@@ -483,6 +527,8 @@ class Table {
     };
     this.riichiCarry = 0;
     this.ctx = ctx;
+    state.doraIndicators = [...ctx.doraInd];
+    this.syncPowerState();
     this.clearMailbox();
 
     for (let s = 0; s < 4; s++) {
@@ -496,7 +542,7 @@ class Table {
             scores: [...this.scores],
             roundWind: P.WINDS[bakazeNum - 1],
             doraIndicators: P.tilesToProtocol(ctx.doraInd),
-            roundNumber: kyoku,
+            roundNumber: (kyoku % 4) + 1,
             totalRounds: this.totalRounds,
             honba: this.honba,
             riichiSticks: ctx.riichiPool / 1000,
@@ -767,7 +813,13 @@ class Table {
     if (!me.melds.every((m) => !m.open)) return false;
     if (!H.canRiichi(this.scores[me.seat], this.ctx.poolTotal())) return false;
     for (let i = 0; i < me.hand.length; i++) {
-      if (H.shantenOf(me.hand.filter((_, j) => j !== i)) === 0) return true;
+      if (
+        H.shantenWithMelds(
+          me.hand.filter((_, j) => j !== i),
+          me.melds
+        ) === 0
+      )
+        return true;
     }
     return false;
   }
@@ -777,7 +829,12 @@ class Table {
   // the 14-tile hand to getWaits made it test a 15-tile agari (never valid), so
   // getWaits returned [] and furiten was never reported to the client.
   concealed13(me) {
-    if (me.hand.length < 14 || me.lastDrawn === null) return me.hand;
+    // The server keeps the drawn tile in `hand` (14 normally, 11 after an
+    // ankan with its three-equivalent meld, 11 after a daiminkan, etc.).
+    // Remove it whenever it is present; the old `hand.length < 14` shortcut
+    // left the rinshan tile in, making the wait/furiten query a 15th-tile
+    // shape that can never complete.
+    if (me.lastDrawn === null) return me.hand;
     const out = [...me.hand];
     const i = out.findIndex((x) => same(x, me.lastDrawn));
     if (i >= 0) out.splice(i, 1);
@@ -810,14 +867,23 @@ class Table {
 
   // The character turn-clock hook (getTurnClock, conventions.md phase 2c). The
   // dispatcher supplies a 10s default; sanitise here so a hook that returns junk
-  // can never starve or freeze a human's turn.
-  turnClockFor(seat) {
+  // can never starve or freeze a human's turn. A power may also shorten the
+  // clock for the whole table (Yuuki's East-round 6s): take the shortest
+  // positive value offered by any seat, not just the acting seat's own hook.
+  turnClockFor(_seat) {
     let seconds = 10;
-    const powers = this.ctx.state && this.ctx.state.powers;
+    const powers = this.ctx && this.ctx.state && this.ctx.state.powers;
     if (powers && typeof powers.getTurnClock === 'function') {
-      seconds = powers.getTurnClock(seat, this.ctx.state);
+      for (let s = 0; s < 4; s++) {
+        const v = powers.getTurnClock(s, this.ctx.state);
+        if (Number.isFinite(v) && v > 0) seconds = Math.min(seconds, v);
+      }
     }
     return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 10;
+  }
+
+  syncPowerState() {
+    Powers.syncPowerState(this);
   }
 
   tenpaiSeats() {
@@ -843,6 +909,9 @@ class Table {
   startTurn(seat) {
     this.phase = PHASE.TURN_ACT;
     this.activeSeat = seat;
+    // No fresh call intent can be valid once the turn has started. Clean any
+    // late response left over from the previous discard's window.
+    this.clearCallIntents();
     return Date.now();
   }
 
@@ -852,7 +921,10 @@ class Table {
 
   async drawTurn(seat) {
     const drawn = core.executeDrawStep(seat, this.ctx.state);
-    if (drawn !== null) this.recordJournal(seat, 'draw', drawn);
+    if (drawn !== null) {
+      this.ctx.players[seat].lastDrawWasKan = false;
+      this.recordJournal(seat, 'draw', drawn);
+    }
     return drawn;
   }
 
@@ -877,9 +949,9 @@ class Table {
         type: 'tsumo',
         seat,
         winTile: this.ctx.players[seat].lastDrawn,
-        rinshan: false,
-        haitei: turnStart.isLastDraw,
-        first: turnStart.firstDraw,
+        rinshan: !!(turnStart && turnStart.tsumoFlags && turnStart.tsumoFlags.kan),
+        haitei: !!turnStart.isLastDraw,
+        first: !!turnStart.firstDraw,
       },
     };
   }
@@ -977,6 +1049,7 @@ class Table {
           wantTsumo,
           firstDraw: turnStart.firstDraw,
           isLastDraw: turnStart.isLastDraw,
+          afterKan: !!(turnStart.tsumoFlags && turnStart.tsumoFlags.kan),
         });
         if (v.ok) {
           action = v.action;
@@ -984,6 +1057,8 @@ class Table {
         }
         this.sendError(seat, 'InvalidAction', v.reason);
       }
+      const hesitated = (Date.now() - turnStartTime) / 1000;
+      if (Number.isFinite(hesitated) && hesitated > 5) this.applyOpponentHesitation(seat, hesitated);
     } else {
       action = this.botDecision(seat, me, {
         kanChoice,
@@ -1011,6 +1086,32 @@ class Table {
         bakaze: ctx.bakaze,
         jikaze: P.jikazeOf(seat, ctx.dealer),
       });
+    }
+
+    // Entering tenpai (not merely being in it) feeds Koromo's late-wall flow
+    // bonus. The flag is per-hand and lives on the player so a call that breaks
+    // tenpai can let it trigger again later. Only seats with the hook pay for
+    // the wait computation.
+    this.syncPowerState();
+    const enterHooks = ctx.state.powers ? ctx.state.powers.hooksFor(seat) : null;
+    if (enterHooks && typeof enterHooks.onEnterTenpai === 'function' && !me.wasTenpai) {
+      const nowWaits = H.getWaits(me, ctx.players, ctx.dead, {
+        dora: [],
+        bakaze: ctx.bakaze,
+        jikaze: P.jikazeOf(seat, ctx.dealer),
+      });
+      const nowTenpai = nowWaits.length > 0;
+      if (nowTenpai) {
+        try {
+          const res = enterHooks.onEnterTenpai(ctx.state, ctx.poolTotal());
+          if (res && typeof res.flowDelta === 'number' && ctx.state.flow) {
+            ctx.state.flow.addFlow(seat, res.flowDelta);
+          }
+        } catch (e) {
+          warnOnce('onEnterTenpai', e);
+        }
+      }
+      me.wasTenpai = nowTenpai;
     }
 
     if (ctx.state.powers) {
@@ -1046,6 +1147,21 @@ class Table {
       ctx.fourRiichiPending = true;
       console.log('[bridge] SUUCHA-RIICHI pending: all four riichi');
     }
+    // Character riichi-declaration hook (Hisa's Showmanship Slam drains the
+    // opponents and banks her own hell-wait bonus). It lived on the roster and
+    // was unit-tested, but the server never called it.
+    this.syncPowerState();
+    const riichiHooks = ctx.state.powers ? ctx.state.powers.hooksFor(seat) : null;
+    if (riichiHooks && typeof riichiHooks.onDeclareRiichi === 'function') {
+      try {
+        const res = riichiHooks.onDeclareRiichi(ctx.state);
+        if (res && typeof res.flowDelta === 'number' && ctx.state.flow) {
+          ctx.state.flow.addFlow(seat, res.flowDelta);
+        }
+      } catch (e) {
+        warnOnce('onDeclareRiichi', e);
+      }
+    }
     this.broadcast(
       P.evPlayerRiichi({
         player: P.seatWind(seat, ctx.dealer),
@@ -1060,6 +1176,10 @@ class Table {
   async executeDiscard(seat, tileCode, { banned = [] } = {}) {
     const ctx = this.ctx;
     const me = ctx.players[seat];
+    // Power hooks that judge discard quality (Nodoka, Hisa) need the 14-tile
+    // hand that still contains the tile being discarded. `executeDiscard` has
+    // already removed it by the time the hook runs, so keep a snapshot.
+    const handBefore = [...me.hand];
     if (banned.some((b) => tileCode && norm(b) === norm(tileCode))) {
       return { error: `kuikae: ${tileCode} is illegal after this call` };
     }
@@ -1098,6 +1218,7 @@ class Table {
       }
     }
     me.lastDrawn = null;
+    me.lastDrawWasKan = false;
     me.discards.push(removed);
     this.recordJournal(seat, 'discard', removed);
     this.assertConserved(`after seat ${seat} discarded ${removed}`);
@@ -1112,19 +1233,28 @@ class Table {
     me.ippatsu = discard.ippatsu;
     me.ippatsuJustDeclared = discard.ippatsuJustDeclared;
     if (discard.firstLap) ctx.firstLapDiscards.push(removed);
-    if (ctx.state.flow && typeof ctx.state.flow.onLegalDiscard === 'function') {
-      ctx.state.flow.onLegalDiscard(seat);
-    }
     const hooks = ctx.state.powers ? ctx.state.powers.hooksFor(seat) : null;
-    if (hooks && typeof hooks.onDiscard === 'function') {
-      try {
-        const res = hooks.onDiscard(removed, ctx.state);
-        if (res && res.flowDelta && ctx.state.flow) {
-          ctx.state.flow.addFlow(seat, res.flowDelta);
+    if (ctx.state.flow) {
+      // Base income, then the character's generation override (Mako's delayed
+      // ramp, Yuuki's East/South swing, Koromo's lunar phase) and discard hook.
+      let flowDelta = 1.5;
+      if (hooks && typeof hooks.onFlowGeneration === 'function') {
+        try {
+          const gen = hooks.onFlowGeneration(ctx.state, me.discards.length, Math.max(1, this.kyoku + 1));
+          if (typeof gen === 'number') flowDelta = gen;
+        } catch (e) {
+          warnOnce('onFlowGeneration', e);
         }
-      } catch (e) {
-        warnOnce('onDiscard', e);
       }
+      if (hooks && typeof hooks.onDiscard === 'function') {
+        try {
+          const res = hooks.onDiscard(removed, ctx.state, { hand: handBefore, turn: me.discards.length });
+          if (res && typeof res.flowDelta === 'number') flowDelta += res.flowDelta;
+        } catch (e) {
+          warnOnce('onDiscard', e);
+        }
+      }
+      ctx.state.flow.addFlow(seat, flowDelta);
     }
 
     this.broadcast(
@@ -1195,8 +1325,14 @@ class Table {
   validateAct(seat, a, opts) {
     const me = this.ctx.players[seat];
     const { firstDraw, isLastDraw } = opts;
+    const afterKan = !!opts.afterKan;
     if (a.type === 'Tsumo') {
-      const claim = this.scoreFor(seat, me.lastDrawn, { tsumo: true, kan: false, last: isLastDraw, tenhou: firstDraw });
+      const claim = this.scoreFor(seat, me.lastDrawn, {
+        tsumo: true,
+        kan: afterKan,
+        last: isLastDraw,
+        tenhou: firstDraw,
+      });
       if (!this.isAWin(claim) || !this.winMeetsFloor(claim)) {
         const why = this.tsumoBlockReason(seat, claim);
         return {
@@ -1238,7 +1374,7 @@ class Table {
         return { ok: false, reason: 'riichi needs 1000 pts and 4+ wall tiles' };
       const rest = this.handAfterDiscard(me, a.tile);
       if (rest === null) return { ok: false, reason: 'riichi discard tile not in hand' };
-      if (H.shantenOf(rest) !== 0) return { ok: false, reason: 'riichi requires a tenpai discard' };
+      if (H.shantenWithMelds(rest, me.melds) !== 0) return { ok: false, reason: 'riichi requires a tenpai discard' };
       return {
         ok: true,
         action: {
@@ -1280,7 +1416,10 @@ class Table {
     const tile = me.hand[di];
     if (!me.riichi && me.melds.every((m) => !m.open)) {
       if (
-        H.shantenOf(me.hand.filter((_, j) => j !== di)) === 0 &&
+        H.shantenWithMelds(
+          me.hand.filter((_, j) => j !== di),
+          me.melds
+        ) === 0 &&
         H.canRiichi(this.scores[seat], this.ctx.poolTotal())
       ) {
         const p = process.env.SAKI_RIICHI_FORCE === '1' ? 1 : 0.45;
@@ -1343,6 +1482,25 @@ class Table {
         })
       );
     } else {
+      // Kokushi-only chankan: a closed kan is declared from the hand, but a
+      // kokushi tenpai may still rob it. Check before any tile leaves the hand,
+      // exactly like engine/game.js. The ronPredicate keeps ordinary ron hands
+      // out of a window they are not entitled to.
+      const hits = await this.collectRon(tile, seat, {
+        chankan: true,
+        label: 'CHANKAN (kokushi)',
+        ronPredicate: (att) => isKokushiRon(att),
+      });
+      if (MF.abortEnabled(RULES.serverAborts, 'tripleRon') && hits.length >= 3) {
+        return { end: true, winner: -1, winBy: { type: 'abort', reason: 'TripleRon' } };
+      }
+      if (hits.length) {
+        return {
+          end: true,
+          winner: hits[0].seat,
+          winBy: { type: 'ron', from: seat, hits, tile, flags: { chankan: true } },
+        };
+      }
       const tiles = [];
       for (let c = 0; c < 4; c++) {
         const i = me.hand.findIndex((x) => same(x, tile));
@@ -1398,6 +1556,7 @@ class Table {
     this.recordJournal(seat, 'rinshan', rt);
     me.hand.push(rt);
     me.lastDrawn = rt;
+    me.lastDrawWasKan = true;
     H.clearTempFuritenOnDraw(me); // a kan draw is still a draw
 
     const trs = this.scoreFor(seat, rt, { tsumo: true, kan: true, last: false, tenhou: false });
@@ -1413,7 +1572,7 @@ class Table {
           remaining: ctx.poolTotal(),
           canTsumo: wantTsumo,
           canTsumoReason: tsumoReason,
-          canRiichi: false,
+          canRiichi: this.canRiichiNow(me),
           isFuriten: this.furitenNow(me),
         })
       )
@@ -1433,8 +1592,6 @@ class Table {
     }
 
     if (wantTsumo && me.isCpu) {
-      const result = { type: 'tsumo', winner: seat, tag: 'RINSHAN' };
-      this.settlePowerHook(result);
       return {
         end: true,
         winner: seat,
@@ -1442,12 +1599,59 @@ class Table {
       };
     }
 
+    // A rinshan draw can itself complete another kan (Saki's Twin Ridges /
+    // Triple Summit chain, and ordinary play). Offer the normal drawn-turn
+    // action set; if the player keeps kanning, doOwnKan recurses until the kan
+    // or rinshan budget is exhausted.
+    const nextKan = TC.kanOptions(me, { kanCount: ctx.kanCount, rinshanIdx: ctx.rinshanIdx });
+    if (nextKan.canKan) {
+      const kanTurnStart = {
+        firstDraw: false,
+        isLastDraw: false,
+        tsumoFlags: { tsumo: true, kan: true, last: false, tenhou: false },
+      };
+      return this.playPostKanTurn(seat, kanTurnStart, rt, trs, wantTsumo, tsumoReason);
+    }
+
     const disc = await this.discardAfterCall(seat, me, []);
     this.broadcastPowerStatus();
     if (!disc) return { end: false, next: (seat + 1) % 4 };
     if (disc.end) return disc;
+    await this.afterDiscard(seat, { action: disc.action || { type: 'Discard' } });
     const houtei = ctx.poolTotal() === 0;
     const nextCall = await this.resolveCallWindow(seat, disc.tile, { houtei });
+    if (nextCall) return nextCall;
+    return { end: false, next: (seat + 1) % 4 };
+  }
+
+  // The normal drawn-turn action set after a rinshan draw, without drawing
+  // again. This is what makes chained kans reachable; a chosen Kan recurses
+  // into doOwnKan, which applies the next kan and draws the next dead-wall tile.
+  async playPostKanTurn(seat, turnStart, drawn, tsumoScore, wantTsumo, tsumoReason) {
+    const ctx = this.ctx;
+    const me = ctx.players[seat];
+    // The kan may have been declared from a call window (daiminkan), whose
+    // phase is still CALL_WINDOW when we get here. Re-open the seat's own turn
+    // so a human Discard/Kan/Tsumo is accepted by submitAction.
+    this.phase = PHASE.TURN_ACT;
+    this.activeSeat = seat;
+    const kan = TC.kanOptions(me, { kanCount: ctx.kanCount, rinshanIdx: ctx.rinshanIdx });
+    const action = await this.chooseTurnAction(seat, {
+      turnStart,
+      turnStartTime: Date.now(),
+      drawn,
+      tsumoScore,
+      wantTsumo,
+      tsumoReason,
+      kan,
+    });
+    if (action.type === 'Kan') return this.doOwnKan(seat, me, action.kan);
+    if (action.type === 'Tsumo') return this.onTsumo(seat, { turnStart });
+    if (action.type === 'Riichi') this.declareRiichi(seat, action.riichiFirst);
+    const disc = await this.executeDiscard(seat, action.tile, { banned: [] });
+    if (disc && disc.error) return this.onDiscardError(seat, disc.error);
+    await this.afterDiscard(seat, { action });
+    const nextCall = await this.resolveCallWindow(seat, disc.tile, { houtei: ctx.poolTotal() === 0 });
     if (nextCall) return nextCall;
     return { end: false, next: (seat + 1) % 4 };
   }
@@ -1461,19 +1665,85 @@ class Table {
   }
 
   settlePowerHook(result) {
-    Powers.settlePowerHook(this, result);
+    return Powers.settlePowerHook(this, result);
+  }
+
+  // Fired when `caller` makes an open call (pon/chi/daiminkan). The caller's
+  // `onOpenMeld` earns its own flow (Yuuki's first-five-turns bonus); every
+  // other seat's `onOpponentMeld` observes the call (Koromo's Overdrive
+  // counterplay). Neither hook was reachable before.
+  applyOpenCallPowerHooks(caller, from, kind) {
+    const ctx = this.ctx;
+    const state = ctx && ctx.state;
+    if (!state || !state.powers) return;
+    this.syncPowerState();
+    const callerHooks = state.powers.hooksFor(caller);
+    if (callerHooks && typeof callerHooks.onOpenMeld === 'function') {
+      try {
+        const turn = (ctx.players[caller].discards.length || 0) + 1;
+        const res = callerHooks.onOpenMeld(state, turn, { from, kind });
+        if (res && typeof res.flowDelta === 'number' && state.flow) state.flow.addFlow(caller, res.flowDelta);
+      } catch (e) {
+        warnOnce('onOpenMeld', e);
+      }
+    }
+    for (let s = 0; s < 4; s++) {
+      if (s === caller) continue;
+      const hooks = state.powers.hooksFor(s);
+      if (!hooks || typeof hooks.onOpponentMeld !== 'function') continue;
+      try {
+        const res = hooks.onOpponentMeld(caller, state);
+        if (res && typeof res.flowDelta === 'number' && state.flow) state.flow.addFlow(s, res.flowDelta);
+      } catch (e) {
+        warnOnce('onOpponentMeld', e);
+      }
+    }
+  }
+
+  // Human hesitation feeds Koromo's Chilling Gaze: each opponent above the 5s
+  // threshold drains the hesitating seat and banks the same amount for the
+  // hook's owner. Kept as a method so the timing can be exercised without a
+  // real five-second turn.
+  applyOpponentHesitation(hesitatingSeat, seconds) {
+    const ctx = this.ctx;
+    const state = ctx && ctx.state;
+    if (!state || !state.powers || !state.flow) return;
+    for (let s = 0; s < 4; s++) {
+      if (s === hesitatingSeat) continue;
+      const hooks = state.powers.hooksFor(s);
+      if (!hooks || typeof hooks.onOpponentHesitation !== 'function') continue;
+      try {
+        const res = hooks.onOpponentHesitation(hesitatingSeat, seconds);
+        if (!res) continue;
+        if (typeof res.flowDelta === 'number') state.flow.addFlow(hesitatingSeat, res.flowDelta);
+        if (typeof res.koromoGain === 'number') state.flow.addFlow(s, res.koromoGain);
+        else if (typeof res.ownerGain === 'number') state.flow.addFlow(s, res.ownerGain);
+      } catch (e) {
+        warnOnce('onOpponentHesitation', e);
+      }
+    }
   }
 
   // Discard right after a call/kan. Returns {tile,...} or null.
   async discardAfterCall(seat, me, banned) {
     this.phase = PHASE.CALL_DISCARD;
     this.activeSeat = seat;
+    this.clearCallIntents();
     let action;
     if (!me.isCpu) {
       for (;;) {
         const a = await this.request(seat, new Set(['Discard', 'Riichi', 'Tsumo', 'Pass']));
         if (a.type === 'Tsumo') {
-          const r = this.scoreFor(seat, me.lastDrawn, { tsumo: true, kan: true, last: false, tenhou: false });
+          if (me.lastDrawn === null) {
+            this.sendError(seat, 'InvalidAction', 'tsumo requires a drawn tile');
+            continue;
+          }
+          const r = this.scoreFor(seat, me.lastDrawn, {
+            tsumo: true,
+            kan: !!me.lastDrawWasKan,
+            last: false,
+            tenhou: false,
+          });
           if (!this.isAWin(r) || !this.winMeetsFloor(r)) {
             const why = this.tsumoBlockReason(seat, r);
             this.sendError(
@@ -1489,13 +1759,33 @@ class Table {
             );
             continue;
           }
-          const result = { type: 'tsumo', winner: seat, tag: 'RINSHAN' };
-          this.settlePowerHook(result);
           return {
             end: true,
             winner: seat,
-            winBy: { type: 'tsumo', seat, winTile: me.lastDrawn, rinshan: true, haitei: false, first: false },
+            winBy: {
+              type: 'tsumo',
+              seat,
+              winTile: me.lastDrawn,
+              rinshan: !!me.lastDrawWasKan,
+              haitei: false,
+              first: false,
+            },
           };
+        }
+        if (a.type === 'Riichi') {
+          const v = this.validateAct(seat, a, {
+            wantTsumo: false,
+            firstDraw: false,
+            isLastDraw: false,
+            afterKan: !!me.lastDrawWasKan,
+          });
+          if (!v.ok) {
+            this.sendError(seat, 'InvalidAction', v.reason);
+            continue;
+          }
+          this.declareRiichi(seat, v.action.riichiFirst);
+          action = v.action;
+          break;
         }
         if (a.type !== 'Discard') {
           this.sendError(seat, 'InvalidAction', 'must discard after a call');
@@ -1529,7 +1819,9 @@ class Table {
       action = { type: 'Discard', tile: me.hand[di] };
       await botWait(callStartTime);
     }
-    return this.executeDiscard(seat, action.tile, { banned });
+    const disc = await this.executeDiscard(seat, action.tile, { banned });
+    if (disc && !disc.error) disc.action = action;
+    return disc;
   }
 
   // Backward-compatible collectRon helper (delegates to resolveCallWindow).
@@ -1627,7 +1919,7 @@ class Table {
         const r = this.rescore(w.seat, w.flags);
         w.r = r;
         // Shared score arithmetic (match-flow.js winPayments).
-        const { deltas, pay } = MF.winPayments({
+        const payment = MF.winPayments({
           type: isTsumo ? 'tsumo' : 'ron',
           winner: w.seat,
           dealer,
@@ -1635,6 +1927,56 @@ class Table {
           result: r,
           from: winBy.from,
         });
+        let { deltas, pay } = payment;
+        // Character settlement modifiers are collected before the payment is
+        // applied, so a damage multiplier or a Mangan cap changes the actual
+        // transfer instead of being a decorative return value. `from` and
+        // `isDealer` used to be omitted, which made Hisa/Yuuki's deal-in
+        // branches permanently false.
+        const tag = [isTsumo && winBy.rinshan ? 'RINSHAN' : '', this.lastPowerEvent[w.seat] || '']
+          .filter(Boolean)
+          .join(' ');
+        const effects =
+          this.settlePowerHook({
+            type: isTsumo ? 'tsumo' : 'ron',
+            winner: w.seat,
+            from: isTsumo ? undefined : winBy.from,
+            isDealer: w.seat === dealer,
+            points: pay,
+            tag,
+            rinshan: !!(isTsumo && winBy.rinshan),
+            riichi: !!players[w.seat].riichi,
+          }) || [];
+        for (const effect of effects) {
+          if (!effect) continue;
+          if (
+            !isTsumo &&
+            typeof effect.scoreMultiplier === 'number' &&
+            Number.isFinite(effect.scoreMultiplier) &&
+            effect.scoreMultiplier >= 0 &&
+            effect.seat === winBy.from
+          ) {
+            pay = Math.max(0, Math.round(pay * effect.scoreMultiplier));
+          }
+          if (
+            !isTsumo &&
+            typeof effect.payoutCap === 'number' &&
+            Number.isFinite(effect.payoutCap) &&
+            effect.payoutCap >= 0 &&
+            effect.seat !== w.seat &&
+            !players[w.seat].riichi
+          ) {
+            pay = Math.min(pay, effect.payoutCap);
+          }
+          if (typeof effect.flowDelta === 'number' && ctx.state.flow) {
+            ctx.state.flow.addFlow(effect.seat, effect.flowDelta);
+          }
+        }
+        if (pay !== payment.pay && !isTsumo) {
+          deltas = [0, 0, 0, 0];
+          deltas[winBy.from] = -pay;
+          deltas[w.seat] = pay;
+        }
         for (let i = 0; i < 4; i++) this.scores[i] += deltas[i];
         w.pay = pay;
       }
@@ -1671,7 +2013,6 @@ class Table {
         console.log(
           `[bridge] WIN P${w.seat} ${isTsumo ? 'tsumo' : 'ron'} ${w.r.text || ''} han=${w.r.han} fu=${w.r.fu} +${scorePoints}`
         );
-        this.settlePowerHook({ type: isTsumo ? 'tsumo' : 'ron', winner: w.seat, tag: winBy.rinshan ? 'RINSHAN' : '' });
       }
     } else {
       // Exhaustive draw. Nagashi mangan replaces the noten exchange: every

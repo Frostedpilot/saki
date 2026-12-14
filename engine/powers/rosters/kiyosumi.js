@@ -681,16 +681,30 @@ function createSakiHooks(seat) {
       return { activated: false, reason: 'kan-only' };
     },
 
+    // Passive flow economy: a discard that is genbutsu against an active
+    // opponent riichi earns the defensive bonus (+1.5 over the 1.5 base).
+    onDiscard(discard, state) {
+      const n = norm(discard);
+      const safe = (state.players || []).some(
+        (p) => p && p.seat !== seat && p.riichi && (p.discards || []).some((d) => norm(d) === n)
+      );
+      return { flowDelta: safe ? 1.5 : 0 };
+    },
+
     // Phase 3: Settlement Modifier hook — consumes all flow on rinshan win.
     onSettlement(result, state) {
-      if (
-        result &&
-        result.type === 'tsumo' &&
-        result.winner === seat &&
-        typeof result.tag === 'string' &&
-        result.tag.includes('RINSHAN')
-      ) {
-        if (state.flow) state.flow.consumeAll(seat);
+      const flow = state.flow;
+      const tag = result && typeof result.tag === 'string' ? result.tag : '';
+      const rinshanWin =
+        result && result.rinshan === true ? true : result && result.rinshan === undefined && tag.includes('RINSHAN');
+      if (result && result.type === 'tsumo' && result.winner === seat && rinshanWin) {
+        if (flow) flow.consumeAll(seat);
+      }
+      // Damage economy: a cheap deal-in (<4000) banks 10 flow; a haneman+
+      // deal-in drains 25. Only the ron payer amount is available here.
+      if (result && result.type === 'ron' && result.from === seat && typeof result.points === 'number') {
+        if (result.points >= 8000 && flow) flow.drainFlow(seat, 25);
+        else if (result.points > 0 && result.points < 4000 && flow) flow.addFlow(seat, 10);
       }
     },
   };

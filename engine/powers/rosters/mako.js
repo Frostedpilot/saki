@@ -114,7 +114,13 @@ function createMakoHooks(seat) {
     tryActivateTier1(state, turn) {
       const flow = state.flow;
       if (!flow || !flow.canAfford(seat, TIER1_COST)) return { ok: false, reason: 'insufficient-flow' };
-      if (turn < 7) return { ok: false, reason: 'turn-gate' };
+      const curTurn =
+        turn !== undefined
+          ? turn
+          : state.players && state.players[seat] && state.players[seat].discards
+            ? state.players[seat].discards.length + 1
+            : 1;
+      if (curTurn < 7) return { ok: false, reason: 'turn-gate' };
       flow.consume(seat, TIER1_COST);
       tier1TurnsLeft = 3;
       // Return safe tiles info for HUD
@@ -235,7 +241,7 @@ function createMakoHooks(seat) {
     activateTier(state, tier, extraArg) {
       switch (tier) {
         case 1:
-          return this.tryActivateTier1(state);
+          return this.tryActivateTier1(state, extraArg);
         case 2:
           return this.tryActivateTier2(state, extraArg);
         case 3:

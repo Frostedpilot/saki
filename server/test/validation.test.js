@@ -755,3 +755,124 @@ test('turnClockFor defaults to 10s and sanitises getTurnClock', () => {
     assert.equal(t.turnClockFor(0), 10, `junk ${String(junk)} falls back to 10`);
   }
 });
+
+// --------------------------------------- closed-kan kokushi chankan
+//
+// A closed kan is not a discard, so the ordinary ron window does not apply.
+// Kokushi musou is the one hand allowed to rob it; the server must check before
+// the four tiles leave the hand. This was implemented in engine/game.js but
+// missing from Table.doOwnKan.
+
+test('an ankan can be robbed by kokushi musou only', async () => {
+  const t = makeTable();
+  t.ctx.dead = ['9p', '1p', '2p', '3p'];
+  t.ctx.state.powers = { hooksFor: () => null, onSettlement() {}, broadcastPlayerKan() {} };
+
+  const me = t.ctx.players[0];
+  me.isCpu = true;
+  me.hand = ['4z', '4z', '4z', '4z', '1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z'];
+
+  const kokushi = t.ctx.players[1];
+  kokushi.isCpu = true;
+  // 12 unique kinds + a 1m pair: waiting on the missing 4z.
+  kokushi.hand = ['1m', '1m', '9m', '1p', '9p', '1s', '9s', '1z', '2z', '3z', '5z', '6z', '7z'];
+  for (const s of [2, 3]) t.ctx.players[s].isCpu = true;
+
+  const out = await t.doOwnKan(0, me, { kind: 'ankan', tile: '4z' });
+
+  assert.equal(out.end, true);
+  assert.equal(out.winBy.type, 'ron');
+  assert.equal(out.winBy.from, 0);
+  assert.equal(out.winBy.hits[0].seat, 1);
+  assert.equal(me.melds.length, 0, 'the kan is not applied when robbed');
+  assert.equal(me.hand.filter((x) => x === '4z').length, 4, 'the kan tiles stay in hand');
+});
+
+// --------------------------------------- concealed13 after a kan/rinshan draw
+
+test('concealed13 removes the drawn tile even when a kan reduced the hand below 14', () => {
+  const t = makeTable();
+  const me = t.ctx.players[0];
+  me.hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s', '9s'];
+  me.lastDrawn = '9s';
+  assert.equal(t.concealed13(me).length, 10, 'the rinshan/drawn tile must not be double-counted');
+  me.hand.pop();
+  me.lastDrawn = null;
+  assert.equal(t.concealed13(me).length, 10);
+});
+
+// --------------------------------------- post-call discard cannot tsumo
+
+test('a post-call discard cannot claim tsumo without drawing', async () => {
+  const t = makeTable();
+  const me = t.ctx.players[0];
+  me.isCpu = false;
+  me.hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '2z'];
+  me.lastDrawn = null;
+  const errors = [];
+  t.sendError = (seat, code, message) => errors.push({ seat, code, message });
+  let requests = 0;
+  t.request = async () => (++requests === 1 ? { type: 'Tsumo' } : { type: 'Discard', tile: '1m' });
+
+  const out = await t.discardAfterCall(0, me, []);
+
+  assert.equal(errors.length, 1, 'the impossible tsumo is rejected');
+  assert.match(errors[0].message, /drawn tile/);
+  assert.equal(out.tile, '1m', 'the player is allowed to discard instead');
+});
+
+// --------------------------------------- riichi after a closed kan (rinshan)
+
+test('a closed kan keeps riichi available on the rinshan discard', async () => {
+  const t = makeTable();
+  const me = t.ctx.players[0];
+  me.isCpu = false;
+  me.melds = [{ tiles: ['3z', '3z', '3z', '3z'], open: false, type: 'kan' }];
+  me.hand = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '2s', '2s'];
+  me.lastDrawn = '2s';
+  const errors = [];
+  t.sendError = (seat, code, message) => errors.push({ seat, code, message });
+
+  // The 13-tile shape is four melds + the 2s tanki wait once the closed kan is
+  // counted. Without meld-aware shanten this was a 10-tile "hand" and both the
+  // prompt (canRiichiNow) and validateAct rejected it.
+  assert.equal(t.canRiichiNow(me), true);
+  const v = t.validateAct(0, { type: 'Riichi', tile: '2s' }, {});
+  assert.equal(v.ok, true, v.reason);
+
+  // Reproduce the real submit path: discardAfterCall sets CALL_DISCARD, then
+  // the client's Riichi arrives and must resolve that request instead of being
+  // rejected as "not valid after a call".
+  const pending = t.discardAfterCall(0, me, []);
+  t.submitAction(0, { type: 'Riichi', tile: '2s' });
+  const out = await pending;
+
+  assert.equal(errors.length, 0, JSON.stringify(errors));
+  assert.equal(me.riichi, true);
+  assert.equal(out.tile, '2s', 'the declared riichi discards the drawn tile');
+});
+
+// --------------------------------------- chained kans (Saki Twin Ridges)
+
+test('a rinshan draw that completes another kan offers it and chains', async () => {
+  const t = makeTable();
+  t.ctx.dead = ['5z', '6z', '1p', '2p'];
+  const me = t.ctx.players[0];
+  me.isCpu = true;
+  me.hand = ['1m', '1m', '1m', '1m', '2p', '2p', '2p', '2p', '3s', '4s', '5s', '7s', '8s', '9s'];
+  t.discardAfterCall = async () => null;
+  t.chooseTurnAction = async () => ({ type: 'Kan', kan: { kind: 'ankan', tile: '2p' } });
+
+  const out = await t.doOwnKan(0, me, { kind: 'ankan', tile: '1m' });
+
+  assert.equal(out.end, false);
+  assert.equal(me.melds.length, 2, 'the second kan was applied on the rinshan draw');
+  assert.equal(me.melds[0].tiles.length, 4);
+  assert.equal(me.melds[1].tiles.length, 4);
+  assert.deepEqual(
+    me.melds.map((m) => m.tiles[0]),
+    ['1m', '2p'],
+    'both quartets left the hand'
+  );
+  assert.equal(me.hand.length, 8, '14 - 4 + 1 - 4 + 1');
+});

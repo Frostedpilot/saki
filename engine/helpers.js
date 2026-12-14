@@ -30,6 +30,20 @@ const hairiOf = (h) => {
   }
 };
 
+// Shanten of a concealed hand that owns melds. The shape engine expects the
+// 13-tile view, so each meld contributes its three-tile equivalent; a kan's
+// fourth copy is not part of the shape. Without this, a hand of 10 concealed
+// tiles after an ankan scored as shanten -1 instead of 0 and could never
+// declare riichi on the rinshan draw.
+const shantenWithMelds = (hand, melds = []) => {
+  const melded = [];
+  for (const m of melds) {
+    if (!m || !Array.isArray(m.tiles)) continue;
+    melded.push(...m.tiles.slice(0, m.tiles.length === 4 ? 3 : m.tiles.length));
+  }
+  return shantenOf([...hand, ...melded]);
+};
+
 // Waits of a 13-tile (minus melds) hand: every tile completing the shape.
 // Shape-only (han ignored) so furiten/tenpai work for open hands too.
 function getWaits(player, players, dead, ctxBase) {
@@ -158,9 +172,13 @@ function isSuukaikanAbort(kansBy) {
   return !kansBy.some((n) => n === total && total >= 4);
 }
 // Nagashi mangan: fully closed hand (ankan ok), non-empty discards,
-// every discard terminal/honor.
+// every discard terminal/honor, and none of those discards may have been
+// claimed by another player. A called tile leaves the river, so without the
+// explicit counter a player whose only non-terminal discard was ponned would
+// still qualify after the fact.
 function isNagashi(pl) {
   if (!pl.discards.length) return false;
+  if ((pl.discardsCalled || 0) > 0) return false;
   if (!pl.melds.every((m) => !m.open)) return false;
   return pl.discards.every((d) => {
     const k = norm(d);
@@ -258,6 +276,7 @@ function applyOkaUma(scores) {
 
 module.exports = {
   shantenOf,
+  shantenWithMelds,
   hairiOf,
   getWaits,
   isDiscardFuriten,

@@ -35,7 +35,9 @@ class FlowManager {
   }
   set(seat, v) {
     if (!this.inRange(seat) || this.isNormal(seat)) return;
-    this.gauges[seat] = Math.min(MAX, Math.max(MIN, v));
+    const n = Number(v);
+    if (!Number.isFinite(n)) return;
+    this.gauges[seat] = Math.min(MAX, Math.max(MIN, n));
   }
   addFlow(seat, amt) {
     if (!this.isNormal(seat)) this.set(seat, this.get(seat) + amt);

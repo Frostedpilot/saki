@@ -27,10 +27,27 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
   table.phase = PHASE.CALL_WINDOW;
   table.activeSeat = -1;
 
+  // Drop any un-consumed call intent from an earlier window. The mailbox is
+  // intentionally not cleared wholesale — a queued own-turn Discard may be
+  // waiting for the next request — but a stale Pass/Ron/Pon/Chi/Kan must never
+  // be auto-consumed by a later window without a fresh click.
+  if (table.mailbox && typeof table.mailbox.values === 'function') {
+    for (const [seat, box] of table.mailbox.entries()) {
+      table.mailbox.set(
+        seat,
+        box.filter((b) => !['Pass', 'Ron', 'Pon', 'Chi', 'Kan'].includes(b.action.type))
+      );
+    }
+  }
+
   // 1. Collect all valid call options for the other 3 seats. The rules for
   // which calls exist (riichi cannot call, the daiminkan needs three copies
   // and kan budget, chi is shimocha-only) live in engine/turn-core.js so the
   // CLI cannot drift from the server. `calls` is the wire shape only.
+  //
+  // Suucha-riichi is an abortive draw once the fourth riichi discard resolves:
+  // a ron still takes precedence, but no pon/chi/kan may be offered on it.
+  const suuchaPending = MF.abortEnabled(RULES.serverAborts, 'suuchaRiichi') && !!ctx.fourRiichiPending;
   const candidates = TC.callCandidates({
     from,
     tile,
@@ -41,6 +58,9 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
     // Reads RULES via match-flow so the floor cannot drift (game.js overtime).
     minHan: MF.minHan(table.overtime),
     chankan: !!flags.chankan,
+    ronPredicate: flags.ronPredicate,
+    canOpen: suuchaPending ? () => false : undefined,
+    allowChi: !suuchaPending,
     kanCount: ctx.kanCount,
     rinshanIdx: ctx.rinshanIdx,
   });
@@ -198,6 +218,10 @@ function removeCopies(hand, tile, n) {
 async function doOpenCall(table, q, from, tile, kind) {
   const ctx = table.ctx;
   const qp = ctx.players[q];
+  // Any leftover call intent from the just-closed window is stale now. Clear
+  // it before the post-call turn opens, but leave the new turn's mailbox alone
+  // so a fast Kan/Discard after TileDrawn is not lost.
+  if (typeof table.clearCallIntents === 'function') table.clearCallIntents();
   const tiles = [];
   const n = kind === 'daiminkan' ? 3 : 2;
   for (let c = 0; c < n; c++) {
@@ -206,6 +230,7 @@ async function doOpenCall(table, q, from, tile, kind) {
     tiles.push(qp.hand.splice(i, 1)[0]);
   }
   ctx.players[from].discards.pop();
+  ctx.players[from].discardsCalled = (ctx.players[from].discardsCalled || 0) + 1;
   tiles.push(tile);
   qp.melds.push({ tiles, open: true, type: kind === 'daiminkan' ? 'kan' : 'pon' });
   table.recordJournal(q, 'call', { kind, tiles: [...tiles], from, called: tile });
@@ -221,6 +246,7 @@ async function doOpenCall(table, q, from, tile, kind) {
   console.log(`[bridge] P${q} ${kind.toUpperCase()} ${tile}`);
   ctx.callsMade++;
   H.clearAllIppatsu(ctx.players);
+  if (typeof table.applyOpenCallPowerHooks === 'function') table.applyOpenCallPowerHooks(q, from, kind);
 
   if (!qp.isCpu) {
     table.room.sendTo(q, P.event(P.evHandUpdated({ hand: P.tilesToProtocol([...qp.hand]) })));
@@ -247,6 +273,7 @@ async function doOpenCall(table, q, from, tile, kind) {
       table.recordJournal(q, 'rinshan', rt);
       qp.hand.push(rt);
       qp.lastDrawn = rt;
+      qp.lastDrawWasKan = true;
       H.clearTempFuritenOnDraw(qp); // a kan draw is still a draw
       const trs = table.scoreFor(q, rt, { tsumo: true, kan: true, last: false, tenhou: false });
       const wantTsumo = table.isAWin(trs) && table.winMeetsFloor(trs);
@@ -280,12 +307,21 @@ async function doOpenCall(table, q, from, tile, kind) {
       }
 
       if (wantTsumo && qp.isCpu) {
-        table.settlePowerHook({ type: 'tsumo', winner: q, tag: 'RINSHAN' });
         return {
           end: true,
           winner: q,
           winBy: { type: 'tsumo', seat: q, winTile: rt, rinshan: true, haitei: false, first: false },
         };
+      }
+
+      const nextKan = TC.kanOptions(qp, { kanCount: ctx.kanCount, rinshanIdx: ctx.rinshanIdx });
+      if (nextKan.canKan && typeof table.playPostKanTurn === 'function') {
+        const kanTurnStart = {
+          firstDraw: false,
+          isLastDraw: false,
+          tsumoFlags: { tsumo: true, kan: true, last: false, tenhou: false },
+        };
+        return table.playPostKanTurn(q, kanTurnStart, rt, trs, wantTsumo, tsumoReason);
       }
     }
   }
@@ -295,6 +331,8 @@ async function doOpenCall(table, q, from, tile, kind) {
   table.broadcastPowerStatus();
   if (!disc) return { end: false, next: (q + 1) % 4 };
   if (disc.end) return disc;
+  if (typeof table.afterDiscard === 'function')
+    await table.afterDiscard(q, { action: disc.action || { type: 'Discard' } });
   const houtei = ctx.poolTotal() === 0;
   const nextCall = await table.resolveCallWindow(q, disc.tile, { houtei });
   if (nextCall) return nextCall;
@@ -351,6 +389,7 @@ async function doOpenChi(table, q, from, tile, chosen) {
   indices.sort((a, b) => b - a).forEach((i) => tiles.push(qp.hand.splice(i, 1)[0]));
   if (tiles.length !== 3) return null; // shouldn't happen (validated)
   ctx.players[from].discards.pop();
+  ctx.players[from].discardsCalled = (ctx.players[from].discardsCalled || 0) + 1;
   qp.melds.push({ tiles, open: true, type: 'chi' });
   table.recordJournal(q, 'call', { kind: 'chi', tiles: [...tiles], from, called: tile });
   table.broadcast(
@@ -365,6 +404,7 @@ async function doOpenChi(table, q, from, tile, chosen) {
   console.log(`[bridge] P${q} CHI ${tile} [${chosen.join('+')}]`);
   ctx.callsMade++;
   H.clearAllIppatsu(ctx.players);
+  if (typeof table.applyOpenCallPowerHooks === 'function') table.applyOpenCallPowerHooks(q, from, 'chi');
 
   if (!qp.isCpu) {
     table.room.sendTo(q, P.event(P.evHandUpdated({ hand: P.tilesToProtocol([...qp.hand]) })));
@@ -374,6 +414,9 @@ async function doOpenChi(table, q, from, tile, chosen) {
   const disc = await table.discardAfterCall(q, qp, banned);
   table.broadcastPowerStatus();
   if (!disc) return { end: false, next: (q + 1) % 4 };
+  if (disc.end) return disc;
+  if (typeof table.afterDiscard === 'function')
+    await table.afterDiscard(q, { action: disc.action || { type: 'Discard' } });
   const houtei = ctx.poolTotal() === 0;
   const nextCall = await table.resolveCallWindow(q, disc.tile, { houtei });
   if (nextCall) return nextCall;

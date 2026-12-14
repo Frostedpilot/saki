@@ -1,9 +1,11 @@
 import { html, TemplateResult } from 'lit-html';
 import { GameStore } from '../state/store';
+import { tileToFace } from '../tiles/tile-utils';
 
 export function renderActionBar(store: GameStore): TemplateResult {
   const { actions, isRiichiMode } = store;
   const inRiichi = Boolean(store.riichiDeclared[store.yourSeat]);
+  const inCallWindow = Boolean(actions.call_window);
   const hasCalls =
     actions.can_chi ||
     actions.can_pon ||
@@ -66,9 +68,25 @@ export function renderActionBar(store: GameStore): TemplateResult {
           : ''
       }
       ${actions.can_pon ? html`<button class="action-bar__btn" @click=${() => store.callPon()}>PON</button>` : ''}
-      ${actions.can_chi ? html`<button class="action-bar__btn" @click=${() => store.callChi()}>CHI</button>` : ''}
+      ${
+        actions.can_chi
+          ? actions.chi_options && actions.chi_options.length > 1
+            ? actions.chi_options.map(
+                (opt) => html`
+                  <button
+                    class="action-bar__btn"
+                    title="Chi ${opt.map((t) => tileToFace(t)).join(' ')}"
+                    @click=${() => store.callChi(opt)}
+                  >
+                    CHI ${opt.map((t) => tileToFace(t)).join('')}
+                  </button>
+                `
+              )
+            : html`<button class="action-bar__btn" @click=${() => store.callChi()}>CHI</button>`
+          : ''
+      }
       ${actions.can_kan ? html`<button class="action-bar__btn" @click=${() => store.callKan()}>KAN</button>` : ''}
-      <button class="action-bar__btn action-bar__btn--pass" @click=${() => store.passAction()}>PASS</button>
+      ${inCallWindow ? html`<button class="action-bar__btn action-bar__btn--pass" @click=${() => store.passAction()}>PASS</button>` : ''}
     </div>
   `;
 }
