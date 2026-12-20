@@ -30,7 +30,7 @@ export function renderGameLog(store: GameStore): TemplateResult {
         <div class="game-log__title">
           <span class="game-log__icon">📜</span>
           <span class="game-log__label">Action & Rule Log</span>
-          <span class="game-log__count">${logs.length}</span>
+          <span class="game-log__count" title="Total log entries this match">${store.logTotal ?? logs.length}</span>
         </div>
         <button
           class="game-log__toggle-btn"

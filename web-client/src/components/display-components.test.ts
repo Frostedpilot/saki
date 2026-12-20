@@ -416,10 +416,17 @@ describe('renderPowerBadge', () => {
     expect(host.querySelectorAll('.power-badge__tier-btn').length).toBe(0);
   });
 
-  test('the default tier costs are 25/50/100/150 and the affordance matches', () => {
+  test('the default tier buttons name the tier and its Flow cost', () => {
     const host = mount(renderPowerBadge(state({ gauge: 100 }), { isYou: true, onSelectTier: () => {} }));
-    const labels = [...host.querySelectorAll('.power-badge__tier-btn')].map((b) => b.textContent!.trim());
-    expect(labels).toEqual(['T1 (25)', 'T2 (50)', 'T3 (100)', 'T4 (150)']);
+    const labels = [...host.querySelectorAll('.power-badge__tier-btn')].map((b) =>
+      b.textContent!.replace(/\s+/g, ' ').trim()
+    );
+    expect(labels).toEqual([
+      'T1 · 25 Flow Ridge Glimmer',
+      'T2 · 50 Flow Twin Ridges',
+      'T3 · 100 Flow Triple Summit',
+      'T4 · 150 Flow Suukantsu Climax',
+    ]);
     // A full gauge affords every tier.
     expect(host.querySelectorAll('.power-badge__tier-btn.can-afford').length).toBe(4);
     expect(host.querySelectorAll('.power-badge__tier-btn[disabled]').length).toBe(0);
@@ -487,7 +494,32 @@ describe('renderPowerBadge', () => {
       )
     );
     expect(host.querySelectorAll('.power-badge__tier-btn').length).toBe(1);
-    expect(host.querySelector('.power-badge__tier-btn')!.textContent).toContain('T1 (10)');
+    expect(host.querySelector('.power-badge__tier-btn')!.textContent).toContain('T1 · 10 Flow');
+    expect(host.querySelector('.power-badge__tier-btn')!.textContent).toContain('Only');
+  });
+
+  test('tier buttons expose pressed state and the armed tier explains its effect', () => {
+    const host = mount(renderPowerBadge(state({ gauge: 100, armedTier: 2 }), { isYou: true, onSelectTier: () => {} }));
+    const buttons = [...host.querySelectorAll('.power-badge__tier-btn')];
+    expect(buttons[1].getAttribute('aria-pressed')).toBe('true');
+    expect(buttons[0].getAttribute('aria-pressed')).toBe('false');
+    expect(host.querySelector('.power-badge__tier-effect')!.textContent).toContain('Twin Ridges');
+    expect(host.querySelector('.power-badge__tier-effect')!.textContent).toContain('dead-wall slot');
+  });
+
+  test('raw power keys are never shown as the display name', () => {
+    const host = mount(
+      renderPowerBadge(
+        state({ power: 'saki-normal', type: 'normal', active: true, description: 'Ridge Resonance active.' }),
+        { isYou: false }
+      )
+    );
+    const badge = host.querySelector('.power-badge')!;
+    expect(badge.querySelector('.power-badge__name')!.textContent).toBe('Saki Miyanaga');
+    expect(badge.querySelector('.power-badge__power-name')!.textContent).toBe('Ridge Bias');
+    expect(badge.textContent).not.toContain('Saki-Normal');
+    expect(badge.textContent).not.toContain('saki-normal');
+    expect(badge.className).toContain('power-badge--saki-normal');
   });
 
   test('advice text is shown only for your own seat', () => {
@@ -525,5 +557,38 @@ describe('power status line', () => {
       })
     );
     expect(host.querySelector('.power-badge__status')!.textContent).toContain('Anchor 7s (1/3)');
+  });
+
+  test('Kuro gets a one-shot dora send panel only for her own seat while available', () => {
+    const picked: Array<[string, number]> = [];
+    const base = {
+      power: 'kuro',
+      active: true,
+      type: 'normal',
+      status: 'Send ready',
+      activationAvailable: true,
+    } as any;
+    const opts = {
+      isYou: true,
+      onUsePower: (tile: string, target: number) => picked.push([tile, target]),
+      doraChoices: ['2m', '0m'],
+      targetChoices: [
+        { seat: 1, label: 'CPU 1' },
+        { seat: 2, label: 'CPU 2' },
+      ],
+    };
+    const host = mount(renderPowerBadge(base, opts));
+    expect(host.querySelector('.power-badge__activation')).not.toBeNull();
+    (host.querySelector('.power-badge__activation-dora') as HTMLSelectElement).value = '0m';
+    (host.querySelector('.power-badge__activation-target') as HTMLSelectElement).value = '2';
+    (host.querySelector('.power-badge__activation-btn') as HTMLElement).dispatchEvent(new Event('click'));
+    expect(picked).toEqual([['0m', 2]]);
+
+    expect(
+      mount(renderPowerBadge({ ...base, activationAvailable: false }, opts)).querySelector('.power-badge__activation')
+    ).toBeNull();
+    expect(
+      mount(renderPowerBadge(base, { ...opts, isYou: false })).querySelector('.power-badge__activation')
+    ).toBeNull();
   });
 });

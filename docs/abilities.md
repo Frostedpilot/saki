@@ -5,7 +5,7 @@
 Every roster power carries a `meta.type`, and both types coexist on the same table.
 
 - **Flow (default):** The classic economy. Gauge charges 0–150, characters arm Tiers 1–4 and spend gauge to activate tradecraft (draw bias, wall manipulation, dead-wall reroutes). Example: Saki (Ridge Resonance), Koromo, Hisa.
-- **Normal:** Always-on passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no tiers can be armed or activated, and the power never drains or banks. It is either active (full strength) or, for special cases like normal-type Saki, disabled for the remainder of the hand by a triggering event. Example: Yuu Matsumi (Thermal Affinity), Saki's normal-type variant (Ridge Bias).
+- **Normal:** Always-on passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no Flow tiers can be armed or activated, and the power never drains or banks. It is either active (full strength) or, for special cases like normal-type Saki or Kuro, disabled by a triggering event (Kuro's lasts the rest of the match). A normal power may still carry a single manual activation through `UsePower` (Kuro's Dora Send). Example: Yuu Matsumi (Thermal Affinity), Saki's normal-type variant (Ridge Bias), Kuro Matsumi (Dragon Road).
 - The engine routes every hook by type: `powerTypeOf(seat)` reads the roster `meta.type`; normal seats are no-ops against every FlowManager mutation and are ignored by tier-arm commands.
 - The client renders normal-type powers as a **PASSIVE pill** (dashed border, no meter, no Tier console) driven by `evSuperpowerIndicator` events carrying `type: 'normal'` and `gauge: null`.
 
@@ -15,13 +15,13 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 - **Saki Miyanaga**: score equilibrium + Rinshan Kaihou (wins off dead wall after kan; replacement tile affinity; dead-wall Dora control; bounded 4-Kan climax). *Normal-type variant `saki-normal`: Ridge Bias — always-on 4th-copy kan magnetism, 100% Rinshan at tenpai, disabled by any opponent kan.*
 - **Nodoka Haramura**: Digital / Nodocchi mode (online-speed efficiency, mathematical board sight, absolute immunity to stealth/distortion debuffs).
-- **Yuuki Kataoka**: East-round blitz specialist (dominant early leads in Ton, sugar crash in Nan, fast-hand acceleration).
+- **Yuuki Kataoka**: East-round blitz specialist (dominant early leads in Ton, sugar crash in Nan, fast-hand acceleration). *Normal-type variant `yuuki-normal`: First Dealer — normal rolls shape her opening hand from 4 shanten to Tenhou and boost her draws on every hand while she remains the first East dealer (dealer repeats stay active); dead weight once the deal passes to another seat.*
 - **Mako Someya**: Parlor memory archive (removes glasses to cross-reference table flow against historical parlor records).
 - **Hisa Takei**: Bad-wait intimidation (jigoku-machi / Hell-wait multiplier, bluff Riichi, table presence with temporary Furiten pressure).
 
 ### Ryuumonbuchi High (Nagano)
 
-- **Koromo Amae**: Haitei Raoyue (last-tile miracle self-draw, shanten suppression aura, lunar cycle scaling).
+- **Koromo Amae**: Haitei Raoyue (last-tile miracle self-draw, shanten suppression aura, lunar cycle scaling). *Normal-type variant `koromo-normal`: Lunar Clock — 8-hand moon cycle advancing on every hand including dealer repeats, linear illumination 0→1→0, opponent calls cloud illumination down to a 50% floor at 4 calls, dora/red/yakuhai high-value bias, opponents draw useless tiles more often, and a locked Haitei anchor guarantees a winning last tile below 20 live tiles.*
 - **Touka Ryuumonbuchi**: Spotlight aura + Chisui (attention economy, flood/current control, emotionless Cold Stance with instant gauge refund).
 - **Momoko Touyoko**: Stealth presence (Mu - silenced discard cues, semi-transparent river, stealth Riichi).
 - **Hajime Kunihiro**: Sleight of hand & misdirection (manacled defensive containment transitioning into River Mirage illusions and draw sleights).
@@ -34,8 +34,8 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 ### Achiga Girls Academy (Nara - Side-A Protagonists)
 
-- **Kuro Matsumi (Vanguard)**: Dragon Road (dora magnet, severe repulsion curse if any dora is discarded; additive Dragon Force multiplier).
-- **Yuu Matsumi (2nd)**: Thermal affinity (normal-type passive — Manzu/Chun draws biased x1.35, outside the Flow economy; no "chill" debuff in the implemented version).
+- **Kuro Matsumi (Vanguard)**: Dragon Road (normal-type passive — dora/red siphon: opponents cannot draw or be dealt dora or red tiles, Kuro always gets 3 copies of each active dora kind and all 3 red fives, and the 4th dora has a 50% dead-wall loss chance; her starting tiles and live draws follow a hypergeometric `P = min(1, D/R)` funnel; kan dora adds only live copies left in the wall to her guaranteed pool, rolling the 50% loss coin only when all 4 copies are live; at overflow every Kuro draw is dora from the pool and opponents keep zero dora weight until forced or another power interacts; disabled for the rest of the match if she discards any dora/red; one-shot send of a chosen dora to an opponent's next draw).
+- **Yuu Matsumi (2nd)**: Thermal affinity (normal-type passive — Manzu/Chun draws biased x2.0, outside the Flow economy; no "chill" debuff in the implemented version).
 - **Shizuno Takakamo (Captain)**: Deep Mountain (suppresses all supernatural abilities and wall manipulation in the deep wall; late-game damage dampener).
 - **Ako Atarashi (Middle)**: Meld conductor (musical calling timing, turn timer choke, tempo theft without violating turn invariants).
 
@@ -52,7 +52,7 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 - **Teru Miyanaga (Vanguard Ace)**: Shoumakyou mirror + Escalation Helix (turn-1 survey, ascending Tsumo streak capping in direct Yakuman value overrides).
 - **Sumire Hirose (2nd)**: Target sniper (Nerai-Uchi, designated quarry focus, direct Ron strikes).
-- **Takami Shibuya (Middle)**: Harvest Time (Shoukaku no Toki, first discards banked into granary to flood All-Last).
+- **Takami Shibuya (Middle)**: Harvest Time — normal-type passive; Takami's own first discard each hand is banked, and in All Last the latest 13 return as her starting hand (earlier discards ignored; dealer repeats repeat the harvest).
 - **Awai Oohoshi (Captain - 1st-Year Monster)**: Spatial distortion (forces 5-to-6 shanten starting hands on opponents, seeded high-density Double Riichi setup, corner dead-wall control).
 ---
 
@@ -60,12 +60,13 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 > ### ⚠️ Read this before using this document as a rules reference
 >
-> **Implemented (8 characters)** — these match `engine/powers/rosters/*.js` and the
+> **Implemented (12 characters)** — these match `engine/powers/rosters/*.js` and the
 > per-character specs in [`characters/`](characters/):
-> Saki Miyanaga, Saki (normal-type variant), Nodoka Haramura, Yuuki Kataoka,
-> Mako Someya, Hisa Takei, Koromo Amae, Yuu Matsumi.
+> Saki Miyanaga, Saki (normal-type variant), Nodoka Haramura, Yuuki Kataoka, Yuuki
+> Kataoka (normal-type variant), Mako Someya, Hisa Takei, Koromo Amae, Koromo Amae
+> (normal-type variant), Kuro Matsumi, Yuu Matsumi, Takami Shibuya.
 >
-> **Design intent only (20 characters)** — Touka Ryuumonbuchi onward. **There is no
+> **Design intent only (18 characters)** — Touka Ryuumonbuchi onward. **There is no
 > code and no spec for these.** Several still carry `[unspecified]` markers where a
 > numeric value was never written down; nothing can recover them. Treat them as a wish
 > list, not as behaviour.
@@ -141,6 +142,17 @@ tile (most copies, wait-preferring).*
 - Tier 3 (100% Flow) – East Wind Onslaught: Usable only while Dealer (Oya) in East. Multiplies the draw weight of East Wind honor tiles (`1z`) and active Dora tiles by **×3.0**. On winning, the active Dora indicator is swapped with an unseen matching dead-wall tile, awarding a legal **+2 Han** bonus.
 - Tier 4 (150% Overdrive) – Ultimate Fiesta / Row-1 Blitz: Turn 1 of any East round hand. **No mind control** — the server guides her first 3 draws along a pure Tanyao/Yakuhai trajectory to guarantee Tenpai by **Turn 4**, then boosts her Tsumo draw weight for her winning tile to **75%** across **Turns 4–7**. Opponents are pressured into discarding dangerous tiles organically because they have had no time to build safe tiles; their agency is untouched. *(This replaces an earlier design that gave opponents a flat 75% chance to deal directly into her wait, which was removed as mind control.)*
 
+#### 3b. Yuuki Kataoka (Normal-Type Variant: First Dealer)
+
+*Normal-type power: always on at full strength while active, no Flow cost, no tiers.*
+
+- **While she remains the first East dealer:** active on the first hand when `state.dealer === seat` and the round wind is East, and stays on through every dealer-repeat hand while the dealer seat is still hers. Every active hand rolls a fresh normal distribution. Once a hand starts with the deal belonging to another seat (or she was never the first East dealer), the persistent state marks her permanently dead weight for the rest of the match — no shaping, no draw boost, no forced draw even if she later becomes dealer again.
+- **Normal roll:** at the deal of each active dealer hand, core rolls `Z ~ N(0, 1)` from the seeded match RNG (`core.sampleStandardNormal`, Box-Muller). Closer to the mean is better: `|Z| <= 0.10` gives a tenhou setup; `<= 0.35` gives 0 shanten; `<= 0.70` gives 1; `<= 1.10` gives 2; `<= 1.65` gives 3; otherwise 4 shanten.
+- **Shaped opening hand:** core builds a 13-tile hand to that exact shanten target from the live inventory (tile conservation exact; journal recorded as the existing `shape` action). 0-shanten hands are guaranteed a live winning wait. A tenhou-roll hand is tenpai and her first live draw is forced to a winning tile, scoring Tenhou on the opening tsumo.
+- **Better draws:** during each active dealer hand, shanten-reducing/winning tiles (`hairiOf(hand).wait`) get boosted draw weight scaled by `closeness = max(0, 1 - |Z| / 3)`: winning waits `4.0..12.0`, advancing tiles `1.5..4.0`; all other tiles stay `1.0`. **Counterplay:** every call made by another player (chi/pon/daiminkan/ankan/kakan) while the power is active halves the current draw boost (the excess above `1.0`) for the rest of that hand — `weight = 1 + (base - 1) * (1/2)^calls`; the counter resets at the start of the next round/hand. Once the deal passes to another seat every draw weight is `1.0`.
+
+> Canonical source: [`characters/08_yuuki_kataoka_normal.md`](characters/08_yuuki_kataoka_normal.md); tier table `TIERS` in `engine/powers/rosters/yuuki-normal.js`.
+
 #### 4. Mako Someya
 
 **Thematic Passive: The Parlor Archive**
@@ -214,8 +226,22 @@ tile (most copies, wait-preferring).*
 - Tier 3 (100% Flow) – Haitei Gravity (Ocean Moon): When the live wall drops to **20 tiles or fewer**, Koromo's hand-advancing draw weight multiplies by **×2.5**. Opponents outside of closed Riichi have their Ron payout capped at Mangan. Her Haitei Raoyue win chance jumps to **75%**.
 - Tier 4 (150% Overdrive) – Submerged Abyss / Haitei Raoyue: Usable in Tenpai when the live wall has **14 or fewer** tiles remaining. Opponents suffer an **-80% draw-weight penalty** for Tenpai-completing tiles. Koromo's winning wait is reserved via `pool.reserveSlot` and pinned as the very last live tile; her Overdrive win rate falls by **-25% per opponent meld** called, so a table that keeps calling melds can steal the Haitei tile outright.
 
-> Canonical source: [`characters/06_koromo_amae.md`](characters/06_koromo_amae.md). The wall gates are `<= 20` (T3) and `<= 14` (T4) in both the spec and `engine/powers/rosters/koromo.js`.
-- Counterplay: Opponent open meld calls (Chi/Pon) consume wall tiles, reducing Overdrive win probability by 25% per call.
+> Canonical source: [`characters/06_koromo_amae.md`](characters/06_koromo_amae.md). The wall gates are `<= 20` (T3) and `<= 14` (T4) in both the spec and `engine/powers/rosters/koromo.js`. Counterplay: opponent open meld calls (Chi/Pon) consume wall tiles, reducing Overdrive win probability by 25% per call.
+
+#### 1b. Koromo Amae (Normal-Type Variant: Lunar Clock)
+
+**Normal-Passive: Lunar Clock (8-Hand Moon Cycle)**
+
+*Normal-type power: always on at full strength, no Flow cost, no tiers.*
+
+- **Eight-hand cycle, repeating through the whole match:** the moon advances on **every physical hand**, including dealer repeats and overtime, with linear phase maxima `0, 0.25, 0.5, 0.75, 1, 0.75, 0.5, 0.25` (New Moon, Waxing Crescent, First Quarter, Waxing Gibbous, Full Moon, Waning Gibbous, Last Quarter, Waning Crescent; hand 9 wraps to New Moon).
+- **Clouding the moon:** every committed call/meld by another seat (chi, pon, daiminkan, ankan, kakan) dims the current hand: `cloudFactor = max(0.5, 1 - calls / 8)` — 4 calls reduce effective illumination to 50% of the phase maximum, and it never falls lower. Own calls are ignored; the counter resets every hand (including dealer repeats). Effective illumination is `L = phaseMax × cloudFactor`.
+- **Illumination draw weights:** Koromo's shanten-advancing draws get `1 + 1.5L`; winning waits get `1 + 4L`. When live wall `<= 14`, winning waits are multiplied again by `1 + 2L`, so at Full Moon the late-wall win weight is `15.0` and at New Moon it fades to `1.0`.
+- **High-value yaku bias:** while `L > 0.3`, active dora kinds, any red five, dragons, round wind and seat wind also draw toward value: advancing/winning high-value tiles multiply by `1 + L`; non-advancing high-value tiles get at least weight `max(base, 1 + L)`.
+- **Opponent field aura:** every other seat draws **useless tiles to their current hand** more often — tiles outside their current shanten-reducing / winning wait set get weight `× (1 + L)`. Melds (including kans) are materialized as one 3-tile set for the analysis.
+- **Locked Haitei anchor:** once live wall is strictly below **20** tiles and Koromo is tenpai, her best live winning wait is pinned in `state.haiteiAnchor`. The anchored physical tile is held out of opponents' weights (engine reservation) and Koromo's own early draws, and is guaranteed to be the very last live tile (`takeHaiteiAnchor`). If she changes her wait/hand after the anchor is set, the anchor tile **does not change**. If she is not tenpai below 20, a later tenpai while still below 20 can still pin; no live waiting tile means no anchor. The shared reservation composes with Kuro's dora fence (anchor tile stays reserved; `takeHaiteiAnchor` runs before Kuro's forced-draw lockout on the final tile).
+
+> Canonical source: [`characters/10_koromo_amae_normal.md`](characters/10_koromo_amae_normal.md); implementation `engine/powers/rosters/koromo-normal.js` (`KOROMO_NORMAL` constants).
 
 #### 2. Touka Ryuumonbuchi
 
@@ -324,20 +350,24 @@ tile (most copies, wait-preferring).*
 
 #### 1. Kuro Matsumi (Vanguard)
 
-**Thematic Passive: Dragon Road (Dora Magnetism)**
+**Normal-Passive: Dragon Road (Dora Siphon)**
 
-- Mechanic (The Dora Siphon): Starting hands and ongoing draws receive a probability multiplier to pull live Dora tiles (standard Dora, Aka-Dora, and Kan Dora).
-- The Twist (Dora Abandonment Penalty): Discarding an active Dora tile triggers a brutal Dora Repulsion debuff for the next 2 hands: Dora draw probability drops to , Flow Gauge generation is cut by -40%, and opponents gain a chance to draw the Dora tiles instead.
-**Active Skill: Dragon's Hoard (Dora Convergence)**
+*Normal-type power: always on at full strength while active, no Flow cost, no tiers.*
 
-*Consumes Flow Gauge on draw.*
+- **Opening-hand funnel:** while active, the other three seats' starting hands are dealt/reshaped without any tile matching the opening dora indicator or any red five (banned tiles return to the wall and are replaced by non-dora tiles, conserving all 136 tiles). Kuro's own 13 starting tiles are treated as draws from the same wall funnel: with `D` live dora and `R` draw slots left (current tile + remaining opening tiles + her future live draws), each tile is dora with probability `min(1, D / R)` — the hypergeometric marginal. She therefore can and often does start with dora/red. All final hands are journaled as `shape` actions.
+- **Opening dora quota — 3 guaranteed, 4th 50% lost:** for the opening dora kind, Kuro always draws 3 copies; the 4th copy has a 50% chance to be lost in the dead wall instead of drawn to her hand (stored in `state.kuroDoraPlan`). All 3 red fives are always guaranteed and never lost. A five-suit kind includes its red copy among the guaranteed copies, making all four of that kind eligible. The opening allocation swaps any red five in the opening indicator/ura slots for its normal-five twin, moves dead-wall copies of the opening kind and reds into the live pool, and parks the lost 4th (if any) in a safe unrevealed dead-wall slot.
+- **Kan dora (after flip; live-wall copies only):** when a kan indicator flips, `enforceDoraOwnership` allocates the new kind once. Copies still live in the wall are added to Kuro's guaranteed draw pool. The 50% dead-wall loss coin is rolled only when all 4 copies are live in the wall; on a lost roll one live copy moves to a safe unrevealed dead-wall slot, otherwise nothing moves. Fewer than 4 live copies means no coin, no relocation, and the dead wall is left untouched; opponent-held/discarded copies are not moved.
+- **Opponent lockout & exceptions:** `applyFieldAura` zeroes **every** live dora/red code for opponents, so they never draw dora/red from the live pool except when nothing but dora remain (forced all-zero fallback) or when another power forces/interacts with the draw. `pendingDraw`/`planDraws`/`haiteiAnchor` reservations are left alone; Kuro's explicit Dora Send remains an exception.
+- **Funnel (live draws):** live dora (the tile after every revealed dora indicator, including kan dora) and red fives (`0m`/`0p`/`0s`) are fenced for Kuro. On each of her live draws, with `D` fenced dora and `R` remaining draws, `onForceDraw` rolls against `P = min(1, D / R)`: a success takes a fenced dora, a failure suppresses dora for that draw so a non-dora is sampled. More draws left lowers the chance; more dora raises it; once `D >= R` the probability is `1` and every remaining draw is forced to be dora. This is equivalent to uniformly assigning each remaining dora to one of her remaining draw slots (quota sampling). `computeDoraDrawChance(state, seat)` exposes the current rate.
+- **Overflow:** overflow happens only when Kuro's remaining draws < live dora after a new kan-dora kind. No special dead-wall handling: the normal funnel has `capacity == drawsLeft`, so every remaining Kuro draw is dora taken from the live pool while opponents keep zero draw weight for live dora/red. Opponents can only get dora when nothing but dora remain (forced) or another power interacts — e.g., Koromo T4's anchored `haiteiAnchor` dora on the final tile is delivered by `takeHaiteiAnchor` before Kuro's funnel, while a last tile drawn by Kuro clears the anchor and goes to Kuro's forced draw.
+- **Rinshan protection:** before an opponent's kan replacement draw, `prepareRinshanDraw` swaps a dead-wall dora/red in that rinshan slot with a safe dead-wall slot (or non-dora live tile), so only Kuro can draw dead-wall dora as rinshan.
+- **Dora Repulsion:** discarding any dora or red tile (including a riichi declaration discard, riichi or not) disables Dragon Road for the rest of the match, including the one-shot activation. The flag persists across hands through `persistentPowerState`.
 
-- Tier 1 (25% Flow) – Dora Beckon: If a Dora indicator is revealed, Kuro's next draw has a +50% chance to pull that Dora tile directly from the unseen live wall.
-- Tier 2 (50% Flow) – Aka-Dora Resonance: For the next 3 draws, targets red-five Aka-Dora in the wall, pulling up to 2 red fives into her hand.
-- Tier 3 (100% Flow) – Dragon Roar (Dora Inundation): Calls an existing Kan or declares Tenpai. Locks the next 2 draws to pull remaining active Dora indicators matching tiles in her concealed hand, inflating hand value to minimum Baiman (8+ Han).
-- Tier 4 (150% Overdrive) – Absolute Dragon Empress (Dragon Force Surge): Over the next 2 turns, winning draw weight is boosted to 75%.
-  - Rather than illegally rewriting predetermined dead-wall Ura-Dora indicators in server memory, the engine leaves the physical dead wall intact and injects an additive +6 Han (Dragon Force Haneman Multiplier) directly into her winning resolution.
-  - This guarantees an authentic, server-validated Sanbaiman (11–12 Han) or Counted Yakuman (Kazoe Yakuman, 13+ Han) without corrupting match replay deterministic logs.
+**Single Activation: Dora Send (`UsePower`)**
+
+- Once per match, at any point in a hand, Kuro chooses a live dora/red tile and an opposing seat. The tile is reserved into that opponent's `pendingDraw`, becoming their next live draw. It can target any opponent who is not already holding a pending/planned draw; a failed attempt does not spend the one shot. Sent as `{ UsePower: { tile, target } }` and broadcast as `PowerActivated` (`event_type: 'DORA_SEND'`).
+
+> Canonical source: [`characters/07_kuro_matsumi.md`](characters/07_kuro_matsumi.md); constants `DORA_FUNNEL_WEIGHT = 1000.0` and helpers `computeDoraDrawChance` (`P = min(1, D/R)`), `allocateKanDoraKind`, `enforceDoraSafety`, `protectRinshanDraw` in `engine/powers/rosters/kuro.js`.
 
 #### 2. Yuu Matsumi (2nd / Deputy)
 
@@ -345,7 +375,7 @@ tile (most copies, wait-preferring).*
 
 *Normal-type power: always on at full strength, no Flow cost, no tiers.*
 
-- Mechanic: Draw weight is multiplied by **×1.35** (`MANZU_CHUN_BIAS`) on every warm tile — the Manzu (Characters) suit (1m–9m, including Aka-Dora `0m`) and the Red Dragon (Chun, `7z`). All other draws are neutral (`×1.0`).
+- Mechanic: Draw weight is multiplied by **×2.0** (`MANZU_CHUN_BIAS`) on every warm tile — the Manzu (Characters) suit (1m–9m, including Aka-Dora `0m`) and the Red Dragon (Chun, `7z`). All other draws are neutral (`×1.0`).
 - She lives entirely outside the Flow economy: gauge stays pinned at `0`, never accumulates, never drains, and tier commands are ignored for her seat.
 - Contributes to Hon'itsu / Chin'itsu Manzu and Chun waits without any strategic overhead — the twist is that she simply *is* warm: no "chill" debuff or metered tradecraft exists in the implemented version.
 
@@ -489,20 +519,16 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
 
 #### 3. Takami Shibuya (Middle / Center)
 
-**Thematic Passive: The Autumn Granary (Harvest Time / Shoukaku no Toki)**
+**Normal-Passive: Harvest Time (Autumn Granary)**
 
-- Mechanic (Seed Sowing & The All-Last Inundation):
-  - Seed Planting (Hands 1 through All-Last - 1): The very first tile Takami discards on Turn 1 of each hand is banked as a "Harvest Seed" (up to 6–8 unique tiles). In early hands, she plays conservative support (+10% baseline gauge, 15% deal-in damage reduction).
-  - The Great Harvest (All-Last Activation): In the final hand (All-Last), every banked Harvest Seed is dynamically prioritized to return to her hand: starting hand and first 4 draws have a probability weight to draw those exact tiles, effortlessly assembling Yakuman or high-Han configurations.
-- The Twist: In short matches or games ending early via bankruptcy (Tobu), the harvest never ripens, rendering her accumulated seed library useless.
-**Active Skill: Granary Management (Reaping the Field)**
+*Normal-type power: always on at full strength, no Flow cost, no tiers.*
 
-*Consumes Flow Gauge on discard, draw, or in All-Last.*
+- **Harvest:** Takami's own first discard of every hand (including dealer-repeat hands) is banked in the persistent granary. Opponent discards and her later discards in the same hand are ignored.
+- **All Last payoff:** every server match is a full 8-hand hanchan, so All Last is South 4 (kyoku index 7). When All Last — or a repeated/continued All Last hand — begins, `onPreDeal` selects harvested tiles from newest to oldest, keeping up to 13 and respecting the four-copy physical limit of each exact tile code (red fives remain distinct codes). Earlier discards beyond the latest 13 are ignored.
+- **Starting hand:** the selected tiles are reserved from the full pool before the wanpai and other hands are allocated, become her 13-tile starting hand (with a normal random fill when fewer than 13 were harvested), and conserve all 136 tiles. The hand is journaled with `harvest` + `shape` actions.
+- **Repeat:** if the dealer keeps the deal / enchousen continues in All Last, the repeated hand harvests its first discards again and the next repeated All Last starting hand uses the newest 13 tiles.
 
-- Tier 1 (25% Flow) – Crop Inspection: Displays Harvest Seed inventory on HUD and grants +25% defense resistance against deal-ins for 3 turns.
-- Tier 2 (50% Flow) – Early Gleaning: Usable prior to All-Last if trailing by [unspecified] points. Pulls 2 random Harvest Seeds into her hand over her next 2 draws.
-- Tier 3 (100% Flow) – Fertile Earth: Usable during turns 1–4. Banks up to 2 additional tiles discarded during opening rotations into her Granary and refills 25% Flow Gauge.
-- Tier 4 (150% Overdrive) – The Golden Bountiful Autumn (Absolute Harvest): Activated in All-Last. Floods hand with banked Harvest Seeds over the next 3 draws. Opponents' winning draw weights are reduced by 50%. If Takami reaches Tenpai on Harvest tiles, winning draw chance is boosted to 85% with an automatic +2 Han / +40 Fu multiplier.
+> Canonical source: [`characters/09_takami_shibuya.md`](characters/09_takami_shibuya.md); implementation `engine/powers/rosters/takami.js`.
 
 #### 4. Awai Oohoshi (Captain & 1st-Year Monster)
 

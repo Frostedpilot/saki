@@ -1349,7 +1349,7 @@ The redesigned tiers are documented with a note about what they replaced:
 - **Hisa T4** — wall `<20` → **`<25`**; 1,000-pt cap → **50% mitigation**;
   2 rotations of furiten → **4 s decision window**; Haitei 90% → **85%**.
 - **Yuu Matsumi** — renamed from "Thermal Affinity" to the code's actual
-  **"Hot Dams"**, `MANZU_CHUN_BIAS = 1.35`.
+  **"Hot Dams"**, `MANZU_CHUN_BIAS = 2.0`.
 
 The 8-implemented / ~20-design-intent split is now stated in a banner at the top of
 `abilities.md`.

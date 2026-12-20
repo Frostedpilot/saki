@@ -5,7 +5,7 @@
 // so she has no tiers, no gauge, and nothing for the player to conserve.
 const { norm } = require('../../tiles');
 
-const MANZU_CHUN_BIAS = 1.35;
+const MANZU_CHUN_BIAS = 2.0;
 
 function getHand(state, seat) {
   return (state.players[seat] && state.players[seat].hand) || [];
@@ -43,7 +43,7 @@ function createYuuHooks(seat) {
     },
 
     getHudAdvice() {
-      return 'Hot Dams active — Manzu and Red Dragon draws are boosted (x1.35).';
+      return 'Hot Dams active — Manzu and Red Dragon draws are boosted (x2.0).';
     },
   };
 }

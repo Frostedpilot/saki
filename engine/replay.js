@@ -9,12 +9,18 @@
 // scripts/verify-journal.mjs replays the file. Journal action grammar (see
 // `record`):
 //   ['kyoku',   index, kyokuSeed]
-//   ['shape',   seat, { hand }]        — Phase 0 hand shaping (Yuuki T4 deal)
+//   ['harvest', seat, { tiles }]       — Phase 0 harvest pre-deal reservation (Takami's All-Last hand)
+//   ['shape',   seat, { hand }]        — Phase 0 hand shaping (Yuuki T4 / normal Yuuki / identity)
 //   ['draw',    seat, tile]            — a live-wall draw
 //   ['rinshan', seat, tile]            — a replacement draw, taken from the wanpai
+//   ['dealSwap', null, { slot, tile }] — a pre-deal power swapped a live tile into wanpai
 //   ['swap',    null, { slot, tile }]  — a power moved a live tile into a wanpai slot
 //   ['doraSwap', null, { from, to }]   — a power exchanged two dead-wall slots
-//                                        (Yuuki's dora-indicator alignment)
+//                                        (Yuuki's dora-indicator alignment,
+//                                        Kuro's dead-wall dora sealing)
+//   ['seal',    seat, { tile, replacement, slot, target? }] — a power moved a
+//                                        dora tile out of a seat's hand/meld into
+//                                        a dead-wall slot (Kuro's Dragon Road)
 //   ['discard', seat, tile]
 //   ['call',    seat, { kind, tiles, from, called }]
 // `kind` is chi|pon|daiminkan (open: `from` owns the river, `called` is their
@@ -112,8 +118,42 @@ function applyCall(payload, seat, hands, rivers, melds) {
 // mismatch; returns { draws, discards, calls } on success.
 function verifyKyoku(kyokuSeed, actions) {
   const state = core.createMatchState({ seed: kyokuSeed });
+  // Harvest reservations happen before the wanpai and hands are allocated, so
+  // pre-apply them to the dealShape request before setupDeadWall/dealHands.
+  const harvestActions = actions.filter((a) => a[0] === 'harvest');
+  if (harvestActions.length) {
+    state.dealShape = state.players.map(() => null);
+    for (const [, seat, payload] of harvestActions) {
+      if (!Number.isInteger(seat) || seat < 0 || seat >= state.players.length) {
+        throw new Error(`replay: harvest seat out of range (seat ${seat})`);
+      }
+      const tiles = payload && Array.isArray(payload.tiles) ? payload.tiles : null;
+      if (!tiles || tiles.some((t) => typeof t !== 'string')) {
+        throw new Error(`replay: malformed harvest tiles for seat ${seat}`);
+      }
+      state.dealShape[seat] = { mode: 'harvest', tiles: [...tiles] };
+    }
+  }
   core.setupDeadWall(state);
   assertDeadWall(state.deadWall);
+  // Pre-deal powers (Kuro's dora quota/red redistribution) may swap live tiles
+  // into the wanpai before any hand is dealt. Apply those swaps before the
+  // generic deal so the recorded Phase 0 hands below are allocated from the
+  // same normalized wall.
+  const dealSwaps = actions.filter((a) => a[0] === 'dealSwap');
+  for (const [, , payload] of dealSwaps) {
+    const { slot, tile } = payload || {};
+    if (!Number.isInteger(slot) || slot < 0 || slot >= state.deadWall.length) {
+      throw new Error(`replay: bad dealSwap wanpai slot ${slot}`);
+    }
+    if (typeof tile !== 'string' || !state.pool.get(tile)) {
+      throw new Error(`replay: dealSwap tile ${tile} not live`);
+    }
+    const displaced = state.deadWall[slot];
+    state.pool.decrement(tile);
+    state.deadWall[slot] = tile;
+    state.pool.counts[displaced] = (state.pool.counts[displaced] || 0) + 1;
+  }
   core.dealHands(state);
   const hands = state.players.map((p) => [...p.hand]);
   const rivers = state.players.map(() => []);
@@ -121,6 +161,40 @@ function verifyKyoku(kyokuSeed, actions) {
   let draws = 0,
     discards = 0,
     calls = 0;
+  // Phase 0 shapes are recorded after every hand was dealt. Apply them
+  // atomically (return all shaped seats' dealt hands first, then allocate the
+  // recorded hands) so seat order cannot cause a false "tile not live" clash.
+  const shapeEntries = [];
+  for (let ai = 0; ai < actions.length; ai++) {
+    if (actions[ai][0] !== 'shape') continue;
+    const [, seat, payload] = actions[ai];
+    const at = ` (action ${ai})`;
+    const hand = payload && payload.hand;
+    if (!Array.isArray(hand) || hand.length !== 13) {
+      throw new Error(`replay: malformed shape for seat ${seat}${at}`);
+    }
+    if (!Number.isInteger(seat) || seat < 0 || seat >= hands.length) {
+      throw new Error(`replay: shape seat out of range${at}`);
+    }
+    shapeEntries.push({ seat, hand, at });
+  }
+  if (shapeEntries.length) {
+    const initiallyReturned = new Set();
+    for (const { seat } of shapeEntries) {
+      if (initiallyReturned.has(seat)) continue;
+      initiallyReturned.add(seat);
+      for (const t of hands[seat]) state.pool.counts[t] = (state.pool.counts[t] || 0) + 1;
+      hands[seat] = [];
+    }
+    for (const { seat, hand, at } of shapeEntries) {
+      for (const t of hands[seat]) state.pool.counts[t] = (state.pool.counts[t] || 0) + 1;
+      for (const t of hand) {
+        if (!state.pool.get(t)) throw new Error(`replay: shaped hand tile ${t} not live${at}`);
+        state.pool.decrement(t);
+      }
+      hands[seat] = [...hand];
+    }
+  }
   // Wanpai slots are fixed indices: a rinshan draw takes deadWall[rinshanIdx]
   // and leaves the array intact (the tile is now in a hand), exactly like
   // engine/core.js and Table.ctx.dead. Splicing here would shift every later
@@ -129,22 +203,8 @@ function verifyKyoku(kyokuSeed, actions) {
   for (let ai = 0; ai < actions.length; ai++) {
     const [type, seat, payload] = actions[ai];
     const at = ` (action ${ai})`;
-    if (type === 'kyoku') continue;
-    if (type === 'shape') {
-      const hand = payload && payload.hand;
-      if (!Array.isArray(hand) || hand.length !== 13) {
-        throw new Error(`replay: malformed shape for seat ${seat}${at}`);
-      }
-      if (!Number.isInteger(seat) || seat < 0 || seat >= hands.length) {
-        throw new Error(`replay: shape seat out of range${at}`);
-      }
-      for (const t of hands[seat]) state.pool.counts[t] = (state.pool.counts[t] || 0) + 1;
-      for (const t of hand) {
-        if (!state.pool.get(t)) throw new Error(`replay: shaped hand tile ${t} not live${at}`);
-        state.pool.decrement(t);
-      }
-      hands[seat] = [...hand];
-    } else if (type === 'draw') {
+    if (type === 'kyoku' || type === 'harvest' || type === 'dealSwap' || type === 'shape') continue;
+    if (type === 'draw') {
       if (!state.pool.get(payload)) throw new Error(`replay: draw ${payload} not live (seat ${seat})${at}`);
       state.pool.decrement(payload);
       hands[seat].push(payload);
@@ -178,6 +238,56 @@ function verifyKyoku(kyokuSeed, actions) {
         throw new Error(`replay: doraSwap slot out of range${at}`);
       }
       [state.deadWall[from], state.deadWall[to]] = [state.deadWall[to], state.deadWall[from]];
+    } else if (type === 'seal') {
+      const {
+        tile,
+        replacement,
+        displaced,
+        slot,
+        target,
+        meld: meldIdx,
+        index: tileIdx,
+        fromPool,
+        appended,
+      } = payload || {};
+      if (!Number.isInteger(seat) || seat < 0 || seat >= hands.length) {
+        throw new Error(`replay: seal seat out of range${at}`);
+      }
+      if (typeof tile !== 'string' || typeof replacement !== 'string') {
+        throw new Error(`replay: malformed seal${at}`);
+      }
+      if (!appended) {
+        if (!Number.isInteger(slot) || slot < 0 || slot >= state.deadWall.length) {
+          throw new Error(`replay: seal slot out of range${at}`);
+        }
+        const expected = displaced === undefined ? replacement : displaced;
+        if (state.deadWall[slot] !== expected) {
+          throw new Error(`replay: seal dead-wall slot mismatch${at}`);
+        }
+        state.deadWall[slot] = tile;
+        if (fromPool && displaced !== undefined) {
+          state.pool.decrement(replacement);
+          state.pool.counts[displaced] = (state.pool.counts[displaced] || 0) + 1;
+        }
+      } else {
+        state.deadWall.push(tile);
+        if (fromPool) state.pool.decrement(replacement);
+      }
+      if (target === 'meld') {
+        let tiles = null;
+        if (Array.isArray(melds[seat]) && Number.isInteger(meldIdx) && Number.isInteger(tileIdx)) {
+          const meld = melds[seat][meldIdx];
+          tiles = Array.isArray(meld) ? meld : meld && meld.tiles;
+        }
+        if (!Array.isArray(tiles) || tiles[tileIdx] !== tile) {
+          throw new Error(`replay: seal meld tile ${tile} not in place${at}`);
+        }
+        tiles[tileIdx] = replacement;
+      } else {
+        const hi = hands[seat].indexOf(tile);
+        if (hi < 0) throw new Error(`replay: seal tile ${tile} not in hand (seat ${seat})${at}`);
+        hands[seat][hi] = replacement;
+      }
     } else if (type === 'discard') {
       const i = hands[seat].indexOf(payload);
       if (i < 0) throw new Error(`replay: discard ${payload} not in hand (seat ${seat})${at}`);

@@ -10,6 +10,7 @@
 // handlers is enough and keeps these tests about the store, not the transport.
 
 import { describe, test, expect, beforeEach, afterEach, vi } from 'vitest';
+import { faceToTile } from '../tiles/tile-utils';
 import { makeStore } from './test-harness';
 
 // A 14-tile GameStarted payload.
@@ -36,7 +37,7 @@ const gameStarted = (over: Record<string, any> = {}) => ({
       round_wind: 'East',
       dora_indicators: [{ index: 8 }],
       round_number: 1,
-      total_rounds: 4,
+      total_rounds: 8,
       honba: 0,
       riichi_sticks: 0,
       three_player: false,
@@ -69,9 +70,48 @@ describe('GameStore initial state', () => {
     expect(socket.onStatusHandler).not.toBeNull();
   });
 
+  test('the powers guide opens and closes from the lobby and resets when a game starts', () => {
+    const { store, socket } = makeStore();
+    expect(store.showPowersGuide).toBe(false);
+    store.openPowersGuide();
+    expect(store.showPowersGuide).toBe(true);
+    store.closePowersGuide();
+    expect(store.showPowersGuide).toBe(false);
+    store.openPowersGuide();
+    socket.emit(gameStarted());
+    expect(store.screen).toBe('game');
+    expect(store.showPowersGuide).toBe(false);
+  });
+
   test('opponents are shown as holding 13 tiles each', () => {
     const { store } = makeStore();
     expect(store.opponentTileCounts).toEqual([13, 13, 13, 13]);
+  });
+
+  test('usePower sends the chosen dora and target to the bridge', () => {
+    const { store, socket } = makeStore();
+    store.usePower('0m', 2);
+    expect(socket.sentRaw).toContainEqual({ UsePower: { tile: '0m', target: 2 } });
+  });
+
+  test('SuperpowerIndicator records activation_available for normal powers', () => {
+    const { store, socket } = makeStore();
+    socket.emit({
+      Event: {
+        SuperpowerIndicator: {
+          seat: 0,
+          power: 'kuro',
+          active: true,
+          type: 'normal',
+          gauge: null,
+          description: 'Dragon Road',
+          activation_available: true,
+          status: 'Send ready',
+        },
+      },
+    });
+    expect(store.powers[0].activationAvailable).toBe(true);
+    expect(store.powers[0].status).toBe('Send ready');
   });
 });
 
@@ -138,7 +178,7 @@ describe('GameStarted', () => {
     expect(store.yourSeatWind).toBe('East');
     expect(store.roundWind).toBe('East');
     expect(store.roundNumber).toBe(1);
-    expect(store.totalRounds).toBe(4);
+    expect(store.totalRounds).toBe(8);
     expect(store.doraIndicators).toEqual([{ index: 8 }]);
   });
 
@@ -395,6 +435,49 @@ describe('turn clock', () => {
     vi.advanceTimersByTime(5000);
     expect(socket.sentRaw).toEqual([]);
   });
+
+  test('5s per turn plus a 20s extra bank for the entire hand', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn());
+    socket.emit({ TurnTimer: { seconds: 5, extra_seconds: 20 } });
+    expect(store.turnClockRemaining).toBe(5);
+    expect(store.turnBankRemaining).toBe(20);
+
+    vi.advanceTimersByTime(5000);
+    expect(store.turnClockRemaining).toBe(0);
+    // base timeout does not touch the bank yet
+    expect(store.turnBankRemaining).toBe(20);
+    expect(socket.sentRaw).toEqual([]);
+
+    vi.advanceTimersByTime(1000);
+    expect(store.turnBankRemaining).toBe(19);
+    expect(socket.sentRaw).toEqual([]);
+
+    vi.advanceTimersByTime(19000);
+    expect(store.turnBankRemaining).toBe(0);
+    expect(socket.sentRaw).toEqual([{ Action: { Discard: { tile: { index: 20 } } } }]);
+  });
+
+  test('the extra bank carries across turns in a hand and resets on the next hand', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn());
+    socket.emit({ TurnTimer: { seconds: 5, extra_seconds: 20 } });
+    vi.advanceTimersByTime(7000); // 5s base + 2s bank
+    expect(store.turnBankRemaining).toBe(18);
+    socket.emit({ Event: { HandUpdated: { hand: store.hand } } });
+    socket.emit(tileDrawn());
+    socket.emit({ TurnTimer: { seconds: 5, extra_seconds: 20 } });
+    // another turn in the same hand keeps the remaining bank
+    expect(store.turnBankRemaining).toBe(18);
+
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn());
+    socket.emit({ TurnTimer: { seconds: 5, extra_seconds: 20 } });
+    // a new hand resets the extra bank
+    expect(store.turnBankRemaining).toBe(20);
+  });
 });
 
 // ------------------------------------------------------- calls & the river
@@ -492,6 +575,8 @@ describe('GameOver', () => {
 });
 
 describe('tenpai hints with an open/closed meld', () => {
+  const tiles = (faces: string[]) => faces.map((f) => faceToTile(f));
+
   test('an ankan counts as a three-tile set for the wait calculation', () => {
     const { store, socket } = makeStore();
     socket.emit(
@@ -510,6 +595,40 @@ describe('tenpai hints with an open/closed meld', () => {
     ];
     const waits = store.getTenpaiWaits();
     expect(waits.map((w) => w.face)).toContain('2s');
+  });
+
+  test('an open chi is forced: open 345m + concealed 123m 789p 234s 3m waits only 3m, not 6m', () => {
+    const { store } = makeStore();
+    store.hand = tiles(['6s', '7s', '8s', '1m', '2m', '3m', '2s', '3s', '4s', '3m']);
+    store.melds[0] = [{ callType: 'Chi', tiles: tiles(['3m', '4m', '5m']) }];
+    const waits = store.getTenpaiWaits().map((w) => w.face);
+    expect(waits).toEqual(['3m']);
+    expect(waits).not.toContain('6m');
+  });
+
+  test('an open pon is forced: open 222s + concealed 333s 999m 111p 4s waits 2s/4s/5s, not 3s', () => {
+    const { store } = makeStore();
+    store.hand = tiles(['3s', '3s', '3s', '9m', '9m', '9m', '1p', '1p', '1p', '4s']);
+    store.melds[0] = [{ callType: 'Pon', tiles: tiles(['2s', '2s', '2s']) }];
+    const waits = store
+      .getTenpaiWaits()
+      .map((w) => w.face)
+      .sort();
+    expect(waits).toEqual(['2s', '4s', '5s']);
+    expect(waits).not.toContain('3s');
+  });
+
+  test('an open kan is forced: open 5555s + concealed 234p 456p 678s 9s waits 6s/9s, not 4s/7s', () => {
+    const { store } = makeStore();
+    store.hand = tiles(['2p', '3p', '4p', '4p', '5p', '6p', '6s', '7s', '8s', '9s']);
+    store.melds[0] = [{ callType: 'Daiminkan', tiles: tiles(['5s', '5s', '5s', '5s']) }];
+    const waits = store
+      .getTenpaiWaits()
+      .map((w) => w.face)
+      .sort();
+    expect(waits).toEqual(['6s', '9s']);
+    expect(waits).not.toContain('4s');
+    expect(waits).not.toContain('7s');
   });
 });
 
@@ -561,5 +680,105 @@ describe('turn clock in riichi selection', () => {
     expect(store.isRiichiMode).toBe(false);
     expect(store.riichiCandidateIndices.size).toBe(0);
     expect(socket.sentRaw).toEqual([{ Action: { Discard: { tile: { index: 20 } } } }]);
+  });
+});
+
+// --------------------------------------------------- lobby/session feedback
+
+describe('lobby and session recovery', () => {
+  const roomState = (over: Record<string, any> = {}) => ({
+    RoomState: {
+      code: 'NEW123',
+      host_seat: 0,
+      your_seat: 0,
+      seats: ['Empty', { Cpu: { level: 'Normal', personality: 'Balanced' } }, 'Empty', 'Empty'],
+      power_seats: ['saki', 'nodoka', 'koromo', 'yuuki'],
+      ...over,
+    },
+  });
+
+  test('a late RoomState after leaveRoom cannot drag the client into a ghost room', () => {
+    const { store, socket } = makeStore();
+    store.screen = 'game';
+    store.roomCode = 'OLD123';
+    store.leaveRoom();
+    expect(store.screen).toBe('lobby');
+    expect(store.roomCode).toBe('');
+    expect(socket.sentRaw).toContain('LeaveRoom');
+    // The server pushes RoomState for the abandoned seat before closing the room.
+    socket.emit(roomState({ code: 'OLD123' }));
+    expect(store.roomCode).toBe('');
+    expect(store.screen).toBe('lobby');
+    // Deliberately creating the next room accepts its RoomState again.
+    store.createRoom();
+    socket.emit(roomState({ code: 'NEW123' }));
+    expect(store.roomCode).toBe('NEW123');
+  });
+
+  test('leaving mid-match goes through an explicit confirmation', () => {
+    const { store } = makeStore();
+    store.screen = 'game';
+    store.roomCode = 'ABCDEF';
+    store.requestLeaveGame();
+    expect(store.leaveConfirmOpen).toBe(true);
+    expect(store.screen).toBe('game');
+    store.cancelLeaveGame();
+    expect(store.leaveConfirmOpen).toBe(false);
+    store.requestLeaveGame();
+    store.confirmLeaveGame();
+    expect(store.leaveConfirmOpen).toBe(false);
+    expect(store.screen).toBe('lobby');
+    expect(store.roomCode).toBe('');
+  });
+
+  test('an empty join request is rejected locally with visible feedback', () => {
+    const { store, socket } = makeStore();
+    store.joinRoom('   ');
+    expect(store.toast?.type).toBe('error');
+    expect(store.toast?.text).toMatch(/room code/i);
+    expect(socket.sentRaw).toHaveLength(0);
+  });
+
+  test('failed-join errors are translated and cleared when creating the next room', () => {
+    const { store, socket } = makeStore();
+    socket.emit({ Error: { code: 'RoomNotFound', message: 'no room ZZZZZZ' } });
+    expect(store.toast?.text).toBe('Room not found. Check the code and try again.');
+    expect(store.logs.length).toBeGreaterThan(0);
+    store.createRoom();
+    expect(store.toast).toBeNull();
+    expect(store.logs).toEqual([]);
+    expect(store.logTotal).toBe(0);
+  });
+
+  test('the first hand starts a fresh log while later hands keep the match history', () => {
+    const { store, socket } = makeStore();
+    store.addLog('rule', 'Action Rejected: stale lobby error');
+    socket.emit(gameStarted());
+    expect(store.logs.some((l) => /stale lobby error/.test(l.message))).toBe(false);
+    expect(store.logs).toHaveLength(1);
+    socket.emit(gameStarted({ round_number: 2 }));
+    expect(store.logs).toHaveLength(2);
+    expect(store.logTotal).toBe(2);
+  });
+
+  test('an in-game powers guide pauses the local turn clock until closed', () => {
+    vi.useFakeTimers();
+    try {
+      const { store, socket } = makeStore();
+      socket.emit(gameStarted());
+      socket.emit(tileDrawn());
+      socket.emit({ TurnTimer: { seconds: 5, extra_seconds: 20 } });
+      vi.advanceTimersByTime(2000);
+      expect(store.turnClockRemaining).toBe(3);
+      store.openPowersGuide();
+      expect(store.showPowersGuide).toBe(true);
+      vi.advanceTimersByTime(5000);
+      expect(store.turnClockRemaining).toBe(3);
+      store.closePowersGuide();
+      vi.advanceTimersByTime(1000);
+      expect(store.turnClockRemaining).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

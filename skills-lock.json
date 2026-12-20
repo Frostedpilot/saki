@@ -1,0 +1,117 @@
+{
+  "skills": {
+    "animate": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "5aaabe90aed10d2d3b0863e55aa97771454848e14ec9b6963923332facb06f5f",
+      "skillPath": "skills/animate/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "board-game-design": {
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "computedHash": "03a7719d4449b0b379b1ec272da5ca45007f703348419892d663cfc057c586c1",
+      "skillPath": "skills/board-game-design/SKILL.md",
+      "source": "omer-metin/skills-for-antigravity",
+      "sourceType": "github"
+    },
+    "choreograph": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "7eb86416124baac7f749e444f34cf40235a5172fc221d74a71c1b0927e5802d6",
+      "skillPath": "skills/choreograph/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "fix-layout-shift": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "57a1f1741c907424a0ffe759b4385dfa1b92521c1516e79cfda9412a62846564",
+      "skillPath": "skills/fix-layout-shift/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "game-architect": {
+      "commit": "aa3718e41d3b38af7e51109915a5b7c628e87d0f",
+      "computedHash": "0ef967208ca5921f8d17908ec6cc65e261af60079b8b85d56231b5c20b069fbc",
+      "skillPath": "skills/game-architect/SKILL.md",
+      "source": "Yuki001/game-dev-skills",
+      "sourceType": "github"
+    },
+    "game-balance-analysis": {
+      "commit": "aa3718e41d3b38af7e51109915a5b7c628e87d0f",
+      "computedHash": "b4940a8911c95b01bc93601d2ddff2a6eeeb6642a628554b8b5e9c40add24acf",
+      "skillPath": "skills/game-balance-analysis/SKILL.md",
+      "source": "Yuki001/game-dev-skills",
+      "sourceType": "github"
+    },
+    "game-ui-design": {
+      "commit": "e8dcf4e8737921a10088bd5c9eb65e81f74c051f",
+      "computedHash": "6c2293a16bd99d821145d438665215970fa6c6fd75f578b4990f8237e0f497bb",
+      "skillPath": "skills/game-ui-design/SKILL.md",
+      "source": "omer-metin/skills-for-antigravity",
+      "sourceType": "github"
+    },
+    "inspect-app": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "41b8925da4698c24cc72de0970e9594753c43e96305410cd125f5affe28298b3",
+      "skillPath": "skills/inspect-app/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "model-based-testing": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "7c96d223e8212bccc471580ee718882793d62a0e499bcc40ca0f8e07862ff0a6",
+      "skillPath": "skills/model-based-testing/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "readme": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "443c9d035795c65b62fa0ce41c1c1b7ed71a2a66cd9ad48986f6bc89975c9981",
+      "skillPath": "skills/readme/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "review-animations": {
+      "commit": "82d613b20ae1ef6e8c1951232d8f8edabf784f95",
+      "computedHash": "8215466a2b0eda64c03974209488d6e084623e7e867d59180f63cc4f0f794338",
+      "skillPath": "skills/review-animations/SKILL.md",
+      "source": "emilkowalski/skills",
+      "sourceType": "github"
+    },
+    "state-management": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "a48cb1a55684c38e7d91eb3378dae23dabf102213c677137c0d9d1dbe2776f7e",
+      "skillPath": "skills/state-management/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "stately": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "919ccae302222a86696bf7444f115932b60d6502e62d722eabee5a401e52ae04",
+      "skillPath": "skills/stately/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "ui-sound-design": {
+      "commit": "6cb4be41a19a5556ffd94f04e641e18b623ac483",
+      "computedHash": "1bfab6446d0d277aba585282fef697bc56d1ac08d257a427932fb17343b807fc",
+      "skillPath": "skills/ui-sound-design/SKILL.md",
+      "source": "dannyjpwilliams/ui-sound-design-skill",
+      "sourceType": "github"
+    },
+    "xstate-v5": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "dd52f8894b60c2e5dd2621603c5b1bcb846c4d72e0340c4931f80de6d9d9f433",
+      "skillPath": "skills/xstate-v5/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    },
+    "xstate-v6": {
+      "commit": "706c0fea3d676a5d2c51b12f5b4585e91c10c59d",
+      "computedHash": "071c35d86c32fc06483cc33c106ab321fb537e8baa5943ebddaa07b9b613d0b1",
+      "skillPath": "skills/xstate-v6/SKILL.md",
+      "source": "statelyai/skills",
+      "sourceType": "github"
+    }
+  },
+  "version": 2
+}

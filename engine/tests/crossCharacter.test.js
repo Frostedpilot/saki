@@ -21,6 +21,8 @@ const { createNodokaHooks } = require('../powers/rosters/nodoka');
 const { createSakiHooks, SAKI, passiveWeight } = require('../powers/rosters/kiyosumi');
 const { createYuukiHooks } = require('../powers/rosters/yuuki');
 const { createMakoHooks } = require('../powers/rosters/mako');
+const { createKuroHooks, isDoraOrRed } = require('../powers/rosters/kuro');
+const { executeDrawStep } = require('../core');
 const { shantenOf, getOptimalBridges } = require('../powers/trajectoryPlanner');
 const { PowerDispatcher, dispatcher } = require('../powers/index');
 const { DynamicPool } = require('../powers/dynamicPool');
@@ -205,6 +207,69 @@ test('A6: tenpai immunity — Koromo abyss cannot dampen a finished opponent\u20
   assert.equal(shantenOf(YUUKI_TP_HAND), 0);
   const w = sim.weightsSnapshot(state, 1);
   for (const k of Object.keys(w)) assert.equal(w[k], 1.0, `tenpai guard keeps ${k} at 1.0`);
+});
+
+// Shared 2-seat fixture: Kuro (seat 0) + Koromo (seat 1) with Koromo tenpai
+// waiting on 7z, which is made the active dora by indicator 6z.
+function makeKuroKoromoDoraTable(counts) {
+  const KURO_JUNK = ['1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '1s', '2s', '3s', '9m'];
+  const KOROMO_DORA_WAIT = ['1m', '2m', '3m', '4p', '5p', '6p', '7s', '8s', '9s', '1z', '1z', '1z', '7z'];
+  const { state, hooks } = sim.createTable({
+    seed: 24,
+    nSeats: 2,
+    roster: [
+      [0, createKuroHooks],
+      [1, createKoromoHooks],
+    ],
+  });
+  state.flow.set(1, 150);
+  sim.deadWall(state);
+  sim.scriptHand(state, 0, KURO_JUNK);
+  sim.scriptHand(state, 1, KOROMO_DORA_WAIT);
+  state.doraIndicators = ['6z']; // dora 7z
+  state.pool.counts = { ...counts };
+  return { state, hooks };
+}
+
+test('A8: Koromo T4 anchor on a dora beats Kuro lockout on the final draw', () => {
+  const { state, hooks } = makeKuroKoromoDoraTable({ '1p': 1, '7z': 1 });
+  const r = hooks.get(1).tryActivateTier4(state, state.pool.total());
+  assert.equal(r.ok, true);
+  assert.equal(r.anchorTile, '7z');
+  assert.deepEqual(state.haiteiAnchor, { seat: 1, tile: '7z', calls: 0 });
+
+  // Before the final tile, Kuro's field aura still zeroes the dora for
+  // Koromo's ordinary weighted draw.
+  const w = sim.weightsSnapshot(state, 1);
+  assert.equal(w['7z'], 0);
+  const first = executeDrawStep(1, state);
+  assert.equal(first, '1p');
+  assert.deepEqual(state.haiteiAnchor, { seat: 1, tile: '7z', calls: 0 });
+
+  // Last live tile is the anchored dora: takeHaiteiAnchor runs before Kuro's
+  // forced draw/field aura, so Koromo receives her Haitei dora.
+  const last = executeDrawStep(1, state);
+  assert.equal(last, '7z');
+  assert.equal(isDoraOrRed(last, state), true);
+  assert.equal(state.players[1].hand.at(-1), '7z');
+  assert.equal(state.pool.total(), 0);
+  assert.equal(state.haiteiAnchor, null);
+});
+
+test('A9: if Kuro draws the final tile instead, the anchor clears and Kuro takes the dora', () => {
+  const { state, hooks } = makeKuroKoromoDoraTable({ '7z': 1 });
+  const r = hooks.get(1).tryActivateTier4(state, state.pool.total());
+  assert.equal(r.ok, true);
+  assert.equal(r.anchorTile, '7z');
+  const kuroBefore = state.players[0].hand.filter((t) => t === '7z').length;
+  const koromoBefore = state.players[1].hand.filter((t) => t === '7z').length;
+
+  const tile = executeDrawStep(0, state);
+  assert.equal(tile, '7z');
+  assert.equal(state.haiteiAnchor, null, 'a different seat clears the anchor');
+  assert.equal(state.players[0].hand.filter((t) => t === '7z').length, kuroBefore + 1);
+  assert.equal(state.players[1].hand.filter((t) => t === '7z').length, koromoBefore);
+  assert.equal(state.pool.total(), 0);
 });
 
 test('A7: Nodoka T4 EV Singularity magnet (4.0) holds at 4.0 under abyss (tenpai immunity)', () => {

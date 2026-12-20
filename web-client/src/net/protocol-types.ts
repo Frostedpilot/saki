@@ -142,6 +142,7 @@ export interface SuperpowerIndicatorEvent {
   available_tiers?: TierInfo[];
   threat?: boolean;
   status?: string;
+  activation_available?: boolean;
 }
 
 export interface PowerActivatedEvent {
@@ -172,7 +173,7 @@ export type ServerMessage =
   | { Event: ServerEvent }
   | { GameOver: { final_scores: number[] } }
   | { Error: { code: string; message: string } }
-  | { TurnTimer: { seconds: number } };
+  | { TurnTimer: { seconds: number; extra_seconds?: number } };
 
 export type ClientMessage =
   | { Hello: { display_name: string; protocol_version?: number } }
@@ -182,6 +183,7 @@ export type ClientMessage =
   | { SetCpuConfigs: { cpu_configs: Array<{ level: string; personality: string }> } }
   | { SetPowers: { power_seats: string[] } }
   | { SelectPowerTier: { tier: number } }
+  | { UsePower: { tile: string; target: number } }
   | { StartGame: Record<string, unknown> }
   | { Action: ClientAction }
   | 'ReadyNextRound'

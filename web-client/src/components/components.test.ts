@@ -308,6 +308,7 @@ describe('renderSakiCard', () => {
       ['saki-normal', 'miyanaga-saki'],
       ['nodoka', 'haramura-nodoka'],
       ['koromo', 'amae-koromo'],
+      ['koromo-normal', 'amae-koromo'],
       ['yuuki', 'kataoka-yuuki'],
       ['hisa', 'takei-hisa'],
       ['mako', 'someya-mako'],
@@ -385,5 +386,14 @@ describe('renderSakiCard', () => {
     );
     (host.querySelector('.saki-card-wrapper') as HTMLElement).dispatchEvent(new Event('click'));
     expect(clicks).toBe(0);
+  });
+
+  test('the ability-card preview markup is opt-in (lobby picker only)', () => {
+    expect(mount(renderSakiCard({ character: 'saki' })).querySelector('.saki-card-preview')).toBeNull();
+    const withPreview = mount(renderSakiCard({ character: 'saki', preview: true }));
+    expect(withPreview.querySelector('.saki-card-preview')).not.toBeNull();
+    const wrapper = withPreview.querySelector('.saki-card-wrapper')!;
+    expect(wrapper.getAttribute('tabindex')).toBe('0');
+    expect(wrapper.getAttribute('role')).toBe('img');
   });
 });

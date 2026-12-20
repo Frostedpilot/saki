@@ -63,7 +63,7 @@ it is stated here once and cross-linked everywhere else:
 
 | | Offline (`engine/game.js`) | Network (`server/table.js`) |
 | --- | --- | --- |
-| Length | Tonpuusen (4) or hanchan (8), `--kyoku` | **Tonpuusen only**, 4 rounds |
+| Length | Tonpuusen (4) or hanchan (8), `--kyoku` | **Hanchan only**, 8 rounds |
 | Abortive draws | **All five enabled** | **All five enabled** (KI-25) |
 | Nagashi mangan | Yes | Yes (KI-25) |
 | Agari-yame / enchousen | Yes | Yes (KI-25) |
@@ -105,8 +105,8 @@ saki/
 │   │   ├── awakening.js     Awakening Curve + Riichi Table Pressure
 │   │   ├── nodokaEval.js    "Nodocchi" EV / tenpai evaluator
 │   │   ├── mjaiAdapter.js   pluggable evaluator interface (MJAI bots)
-│   │   └── rosters/         one file per character power (8 shipped)
-│   └── tests/               32 *.test.js, node:test
+│   │   └── rosters/         one file per character power (12 shipped)
+│   └── tests/               36 *.test.js, node:test
 │
 ├── scripts/
 │   ├── check-links.mjs      markdown link checker (npm run links)
@@ -137,7 +137,7 @@ saki/
 │       ├── state/events.ts  wire-event reducer (server event -> store state)
 │       ├── net/             socket.ts (reconnect) + protocol-types.ts (wire types)
 │       ├── tiles/           tile model helpers + FluffyStuff SVG rendering
-│       ├── components/      11 lit-html render modules
+│       ├── components/      12 lit-html render modules (board, lobby, powers guide)
 │       ├── styles/          SCSS, board grid + design tokens
 │       └── assets/          vendored tile sprite sheets
 │
@@ -156,10 +156,10 @@ via Node's built-in test runner.
 
 ```bash
 npm test              # everything CI runs
-npm run test:engine   # 506 tests + 48 rule checks
-npm run test:server   # 187 server tests
+npm run test:engine   # 567 tests + 48 rule checks
+npm run test:server   # 204 server tests
 npm run test:scripts  # 9 dev-script tests
-npm run test:client   # 266 client tests + tsc type-check
+npm run test:client   # 281 client tests + tsc type-check
 npm run links         # markdown link check
 npm run smoke         # one short deterministic hand
 ```
@@ -183,7 +183,7 @@ npm run smoke         # one short deterministic hand
 | [`docs/conventions.md`](docs/conventions.md) | Code style, module boundaries, adding a character |
 | [`docs/known-issues.md`](docs/known-issues.md) | Structural fragility register + doc rot |
 | [`docs/architecture-comparison.md`](docs/architecture-comparison.md) | Why this design over the upstream Elixir/Rust/Z3 engine |
-| [`docs/abilities.md`](docs/abilities.md) | All character powers — 8 implemented, ~20 design intent |
+| [`docs/abilities.md`](docs/abilities.md) | All character powers — 12 implemented, ~18 design intent |
 | [`docs/characters/`](docs/characters/) | Per-character specs — **canonical for implemented characters** |
 | [`docs/saki-characters.md`](docs/saki-characters.md) | Franchise lore / full cast reference |
 | [`docs/reference-riichi-advanced.md`](docs/reference-riichi-advanced.md) | Notes on the upstream reference engine (needs `reference/`) |
@@ -197,6 +197,6 @@ format check, lint, the full test suite, a CLI smoke check and the link check), 
 it is reproducible locally with one command (`npm run check`). The engine is a single npm
 workspace. There is no release process.
 
-Character coverage is the main remaining gap: **8 powers implemented out of ~28
+Character coverage is the main remaining gap: **12 powers implemented out of ~28
 documented**. The structural risks that are still open, and the documentation-rot
 register, live in [`docs/known-issues.md`](docs/known-issues.md).

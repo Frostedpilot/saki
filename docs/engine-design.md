@@ -248,13 +248,16 @@ engine/
         ├── saki-normal.js   # Saki Miyanaga, normal-type variant ("Ridge Resonance")
         ├── nodoka.js        # Nodoka Haramura
         ├── yuuki.js         # Yuuki Kataoka
+        ├── yuuki-normal.js  # Yuuki Kataoka, normal-type first-dealer Gaussian opening
         ├── mako.js          # Mako Someya
         ├── hisa.js          # Hisa Takei
         ├── koromo.js        # Koromo Amae
-        └── achiga.js        # Yuu Matsumi / Achiga Girls Academy (normal-type passive)
+        ├── achiga.js        # Yuu Matsumi / Achiga Girls Academy (normal-type passive)
+        ├── kuro.js          # Kuro Matsumi (normal-type dora siphon + one-shot dora send)
+        └── takami.js        # Takami Shibuya (normal-type All-Last harvest starting hand)
 ```
 
-**Coverage:** 8 of ~28 documented characters are implemented. There is no
+**Coverage:** 11 of ~28 documented characters are implemented. There is no
 `ryuumonbuchi.js` or `shiraitodai.js` — the school groupings in §5 describe *design
 intent* for future rosters, not existing files. See `docs/known-issues.md`.
 
@@ -295,7 +298,7 @@ function executeDrawStep(seat, state) {
 2. **Fluid Counterplay:** Opponents calling Chi/Pon/Kan naturally alters wall counts and timeline progression, mirroring the anime's core tactical interplay.
 3. **Modular & Scalable:** A new character *can* be created by combining the 6 primitive
    archetypes without touching the core Riichi engine — see the hook contract in
-   `docs/conventions.md`. **Status: 8 of ~28 documented characters are implemented.** The
+   `docs/conventions.md`. **Status: 11 of ~28 documented characters are implemented.** The
    "50+ cast" figure is the size of the franchise cast, not a roadmap commitment; there
    is no plan mapping the documented roster to build order.
 4. **Authentic Pacing:** Preserves the authentic tension, defense, and drama of competitive Riichi Mahjong.

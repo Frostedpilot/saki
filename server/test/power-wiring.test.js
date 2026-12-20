@@ -277,12 +277,12 @@ test('Hisa T4 settlement mitigation reaches the Table through the real dispatche
   assert.equal(t.scores[0] - before[0], -650, 'Hisa pays half when she deals in during T4');
 });
 
-test('Yuuki shortens the table clock in East and restores it in South', () => {
+test('the 5s base clock caps Yuuki’s 6s hook in both East and South', () => {
   const yuu = createYuukiHooks(3);
   const east = makeTable({ registers: [[3, yuu]], bakaze: 1 });
-  assert.equal(east.turnClockFor(0), 6, 'East round Yuuki sets 6s for the whole table');
+  assert.equal(east.turnClockFor(0), 5, 'the 5s base is the maximum turn clock');
   const south = makeTable({ registers: [[3, yuu]], bakaze: 2 });
-  assert.equal(south.turnClockFor(0), 10, 'South round returns the default clock');
+  assert.equal(south.turnClockFor(0), 5, 'South round also stays at the 5s base');
 });
 
 test('Koromo counterplay receives opponent open calls', () => {
@@ -371,12 +371,64 @@ test('Yuuki T3 dora alignment swaps the indicator and journals the slot pair', (
   assert.deepEqual(journal[0], [null, 'doraSwap', { from: 4, to: 6 }]);
 });
 
+test('onOpponentCall is wired for open calls and own kans', async () => {
+  const calls = [];
+  const t = makeTable({
+    registers: [
+      [0, { onOpponentCall: (caller, kind) => calls.push([0, caller, kind]) }],
+      [1, { onOpponentCall: (caller, kind) => calls.push([1, caller, kind]) }],
+    ],
+  });
+  t.applyOpenCallPowerHooks(1, 3, 'pon');
+  assert.deepEqual(calls, [[0, 1, 'pon']]);
+
+  const me = t.ctx.players[0];
+  me.isCpu = true;
+  me.hand = ['1m', '1m', '1m', '1m', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '2s'];
+  t.ctx.state.powers.broadcastPlayerKan = () => {};
+  await t.doOwnKan(0, me, { kind: 'ankan', tile: '1m' });
+  assert.deepEqual(calls, [
+    [0, 1, 'pon'],
+    [1, 0, 'ankan'],
+  ]);
+});
+
+test('dora ownership sweeps, kan-dora preparation and rinshan protection dispatch through the dispatcher', () => {
+  const calls = [];
+  const t = makeTable({
+    registers: [
+      [
+        0,
+        {
+          enforceDoraOwnership: () => calls.push(['enforce']),
+          prepareKanDora: (nextKanIndex) => calls.push(['kan', nextKanIndex]),
+          prepareRinshanDraw: (drawSeat, slotIdx) => calls.push(['rinshan', drawSeat, slotIdx]),
+        },
+      ],
+    ],
+  });
+  const state = t.ctx.state;
+  state.powers.enforceDoraOwnership(state);
+  state.powers.prepareKanDora(2, state);
+  state.powers.prepareRinshanDraw(1, 0, state);
+  assert.deepEqual(calls, [['enforce'], ['kan', 2], ['rinshan', 1, 0]]);
+});
+
 test('turnClockFor passes the acting seat to targeted clock hooks', () => {
   const t = makeTable({
     registers: [[0, { getTurnClock: (_state, actingSeat) => (actingSeat === 1 ? 4 : 10) }]],
   });
   assert.equal(t.turnClockFor(1), 4);
-  assert.equal(t.turnClockFor(2), 10);
+  assert.equal(t.turnClockFor(2), 5, '10s hook is capped by the 5s base');
+});
+
+test('TurnTimer carries the 5s per-turn clock and the 20s hand time bank', () => {
+  const { RULES } = require('../../engine/rules-config');
+  const P = require('../protocol');
+  assert.equal(RULES.turnSeconds, 5);
+  assert.equal(RULES.roundExtraSeconds, 20);
+  assert.deepEqual(P.turnTimer(5, 20), { TurnTimer: { seconds: 5, extra_seconds: 20 } });
+  assert.deepEqual(P.turnTimer(5), { TurnTimer: { seconds: 5 } });
 });
 
 test('Yuuki T4 scripted draws flow through Table.drawTurn', async () => {

@@ -80,10 +80,10 @@ function route(client, parsed) {
         send(ws, P.errorMessage('RoomFull', 'already in a room'));
         return;
       }
-      // The table driver is East-only tonpuusen. Reject anything else
+      // Every match is a full hanchan (East + South). Reject anything else
       // explicitly instead of silently dealing a different format.
-      if (parsed.length !== undefined && parsed.length !== null && parsed.length !== 'EastOnly') {
-        send(ws, P.errorMessage('InvalidRules', `unsupported length ${JSON.stringify(parsed.length)} (only EastOnly)`));
+      if (parsed.length !== undefined && parsed.length !== null && parsed.length !== 'Hanchan') {
+        send(ws, P.errorMessage('InvalidRules', `unsupported length ${JSON.stringify(parsed.length)} (only Hanchan)`));
         return;
       }
       if (parsed.rules && typeof parsed.rules === 'object' && Object.keys(parsed.rules).length) {
@@ -141,6 +141,14 @@ function route(client, parsed) {
     case 'SelectPowerTier':
       if (client.room) client.room.onSelectPowerTier(client, parsed.tier);
       break;
+    case 'UsePower': {
+      if (!client.room || !client.room.game) {
+        send(ws, P.errorMessage('InvalidAction', 'no game in progress'));
+        return;
+      }
+      client.room.game.usePower(client.seat, { tile: parsed.tile, target: parsed.target });
+      break;
+    }
     case 'StartGame': {
       if (!client.room) {
         send(ws, P.errorMessage('NotInRoom', 'not in a room'));

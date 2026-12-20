@@ -17,7 +17,7 @@ test('Yuu hot tiles: Manzu (incl. aka 0m) and the Red Dragon (7z) are boosted', 
   assert.equal(isWarmTile('1z'), false);
 });
 
-test('Yuu passive weight: x1.35 on warm tiles, neutral everywhere else', () => {
+test('Yuu passive weight: x2.0 on warm tiles, neutral everywhere else', () => {
   const table = tableWithYuu();
   const state = table.state;
   const hooks = createYuuHooks(0);

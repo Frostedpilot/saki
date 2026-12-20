@@ -4,6 +4,8 @@ export interface SakiCardProps {
   character: string; // e.g. 'saki', 'nodoka', 'koromo', 'yuuki', 'hisa', 'mako' or full id 'miyanaga-saki'
   placement?: 'bottom' | 'top' | 'left' | 'right';
   disabled?: boolean;
+  /** Show a magnified ability card on hover/focus (lobby picker only). */
+  preview?: boolean;
   onClick?: () => void;
 }
 
@@ -12,6 +14,7 @@ const CHAR_ALIAS: Record<string, string> = {
   'saki-normal': 'miyanaga-saki',
   nodoka: 'haramura-nodoka',
   koromo: 'amae-koromo',
+  'koromo-normal': 'amae-koromo',
   yuuki: 'kataoka-yuuki',
   hisa: 'takei-hisa',
   mako: 'someya-mako',
@@ -26,7 +29,7 @@ export function renderSakiCard(props: SakiCardProps): TemplateResult {
   if (rawId === 'none' || !rawId) {
     return html`<div
       class="saki-card-empty"
-      style="width: 68px; height: 98px; border: 1px dashed rgba(255,255,255,0.2); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: #64748b;"
+      style="width: 60px; height: 86px; border: 1px dashed rgba(255,255,255,0.2); border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; color: #94a3b8; text-align: center; padding: 4px; box-sizing: border-box;"
     >
       No Power
     </div>`;
@@ -36,15 +39,23 @@ export function renderSakiCard(props: SakiCardProps): TemplateResult {
   const placementClass = `saki-card-wrapper--${props.placement || 'bottom'}`;
   const disabledClass = props.disabled ? 'disabled' : '';
   const clickable = Boolean(props.onClick && !props.disabled);
-  // saki-normal shares Saki's sprite; disambiguate via title for tooltips/AT.
-  const title = rawId === 'saki-normal' ? 'Saki Miyanaga — Ridge Resonance [Normal]' : rawId;
+  const showPreview = Boolean(props.preview);
+  // Shared-sprite normal variants are disambiguated via title for tooltips/AT.
+  const title =
+    rawId === 'saki-normal'
+      ? 'Saki Miyanaga — Ridge Resonance [Normal]'
+      : rawId === 'koromo-normal'
+        ? 'Koromo Amae — Lunar Clock [Normal]'
+        : rawId === 'yuuki-normal'
+          ? 'Yuuki Kataoka — First Dealer [Normal]'
+          : rawId;
 
   return html`
     <div
-      class="saki-card-wrapper ${placementClass} ${clickable ? 'is-clickable' : ''}"
-      role=${clickable ? 'button' : 'presentation'}
-      tabindex=${clickable ? '0' : '-1'}
-      aria-label=${clickable ? title : null}
+      class="saki-card-wrapper ${placementClass} ${clickable ? 'is-clickable' : ''} ${showPreview ? 'has-preview' : ''}"
+      role=${clickable ? 'button' : showPreview ? 'img' : 'presentation'}
+      tabindex=${clickable || showPreview ? '0' : '-1'}
+      aria-label=${clickable || showPreview ? title : null}
       title=${title}
       @click=${clickable ? props.onClick : null}
       @keydown=${
@@ -59,7 +70,7 @@ export function renderSakiCard(props: SakiCardProps): TemplateResult {
       }
     >
       <div class="saki-card ${charClass} ${disabledClass}"></div>
-      <div class="saki-card-preview ${charClass}"></div>
+      ${showPreview ? html`<div class="saki-card-preview ${charClass}" aria-hidden="true"></div>` : ''}
     </div>
   `;
 }

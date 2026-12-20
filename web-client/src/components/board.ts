@@ -1,4 +1,5 @@
 import { html, TemplateResult } from 'lit-html';
+import { ref } from 'lit-html/directives/ref.js';
 import { GameStore } from '../state/store';
 import { renderSakiCard } from './saki-card';
 import { renderPowerBadge } from './power-badge';
@@ -9,6 +10,7 @@ import { renderCenterInfo } from './center-info';
 import { renderActionBar } from './action-bar';
 import { renderRoundModal } from './round-modal';
 import { renderGameLog } from './game-log';
+import { dialogRef, handleDialogKeydown } from './modal-a11y';
 
 const WINDS = ['East', 'South', 'West', 'North'];
 
@@ -41,8 +43,22 @@ export function renderBoard(store: GameStore): TemplateResult {
   const topSeat = seatForPos('top');
   const leftSeat = seatForPos('left');
 
+  const kuroDoraChoices = Array.from(new Set([...store.getActiveDoraKinds(), '0m', '0p', '0s']));
+  const kuroTargetChoices = [0, 1, 2, 3]
+    .filter((s) => s !== store.yourSeat)
+    .map((s) => ({ seat: s, label: getPlayerName(s) }));
+
   const renderStation = (seat: number, pos: 'bottom' | 'top' | 'left' | 'right'): TemplateResult => {
     const isTurn = store.currentTurn === seat;
+    const isYourSeat = seat === store.yourSeat;
+    const baseTime = store.turnClockRemaining;
+    const bankTime = store.turnBankRemaining;
+    const urgent = Boolean(
+      isTurn && isYourSeat && ((baseTime > 0 && baseTime <= 2) || (baseTime <= 0 && bankTime > 0 && bankTime <= 5))
+    );
+    const turnTitle = isYourSeat
+      ? 'Turn clock: 5 seconds base per turn, plus a 20-second time bank shared across this hand. The timer pauses while a dialog is open.'
+      : '';
     return html`
       <div class="player-station player-station--${pos} ${isTurn ? 'is-turn' : ''}">
         <div class="player-station__card-box">
@@ -51,8 +67,11 @@ export function renderBoard(store: GameStore): TemplateResult {
             placement: pos,
           })}
           ${renderPowerBadge(store.powers[seat], {
-            isYou: seat === store.yourSeat,
+            isYou: isYourSeat,
             onSelectTier: (tier: number) => store.selectPowerTier(tier),
+            onUsePower: isYourSeat ? (tile: string, target: number) => store.usePower(tile, target) : undefined,
+            doraChoices: isYourSeat ? kuroDoraChoices : undefined,
+            targetChoices: isYourSeat ? kuroTargetChoices : undefined,
           })}
         </div>
         <div class="player-station__info">
@@ -63,12 +82,17 @@ export function renderBoard(store: GameStore): TemplateResult {
           ${
             isTurn
               ? html`
-                  <span class="player-station__turn-pill">
+                  <span class="player-station__turn-pill ${urgent ? 'is-urgent' : ''}" title="${turnTitle}">
                     ${
                       seat === store.yourSeat
-                        ? store.turnClockRemaining > 0
-                          ? html`🎯 YOUR TURN · ${store.turnClockRemaining}s`
-                          : '🎯 YOUR TURN'
+                        ? baseTime > 0
+                          ? html`🎯 YOUR TURN ·
+                            ${baseTime}s${
+                              bankTime > 0 ? html` <span class="player-station__bank">+${bankTime}s bank</span>` : ''
+                            }`
+                          : bankTime > 0
+                            ? html`🎯 YOUR TURN · <span class="player-station__bank">${bankTime}s bank</span>`
+                            : '🎯 YOUR TURN'
                         : '⚡ THINKING...'
                     }
                   </span>
@@ -107,7 +131,8 @@ export function renderBoard(store: GameStore): TemplateResult {
           <span>Room: <strong>${store.roomCode}</strong></span>
           <span>Round: <strong>${store.roundWind} ${store.roundNumber}</strong></span>
           <span>Your Seat: <strong>${getSeatWind(store.yourSeat)}</strong></span>
-          <button class="board-header__leave-btn" @click=${() => store.leaveRoom()}>Leave Game</button>
+          <button class="board-header__guide-btn" @click=${() => store.openPowersGuide()}>📖 Powers Guide</button>
+          <button class="board-header__leave-btn" @click=${() => store.requestLeaveGame()}>Leave Game</button>
         </div>
       </header>
 
@@ -189,15 +214,21 @@ export function renderBoard(store: GameStore): TemplateResult {
       </div>
 
       <!-- Modals and Overlays -->
-      ${renderRoundModal(store)}
+      ${renderRoundModal(store)} ${renderLeaveConfirm(store)}
 
-      <!-- Superpower Activation Cut-in (Non-blocking anime banner) -->
-      <div class="power-cutin ${store.cutin?.visible ? 'power-cutin--show' : ''}">
-        <div class="power-cutin__content">
-          <div class="power-cutin__title">${store.cutin?.title || ''}</div>
-          <div class="power-cutin__desc">${store.cutin?.desc || ''}</div>
-        </div>
-      </div>
+      <!-- Superpower Activation Cut-in (compact, non-blocking status banner) -->
+      ${
+        store.cutin?.visible
+          ? html`
+              <div class="power-cutin power-cutin--show" role="status" aria-live="polite" aria-atomic="true">
+                <div class="power-cutin__content">
+                  <div class="power-cutin__title">${store.cutin.title}</div>
+                  <div class="power-cutin__desc">${store.cutin.desc}</div>
+                </div>
+              </div>
+            `
+          : ''
+      }
 
       <!-- Toast alerts (Kuikae and illegal actions) -->
       ${
@@ -210,6 +241,44 @@ export function renderBoard(store: GameStore): TemplateResult {
             `
           : ''
       }
+    </div>
+  `;
+}
+
+function renderLeaveConfirm(store: GameStore): TemplateResult {
+  if (!store.leaveConfirmOpen) return html``;
+  return html`
+    <div class="modal-overlay">
+      <div
+        class="modal-card modal-card--confirm"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="leave-confirm-title"
+        aria-describedby="leave-confirm-desc"
+        tabindex="-1"
+        ${ref(dialogRef('leave-confirm'))}
+        @keydown=${(e: KeyboardEvent) =>
+          handleDialogKeydown(e, e.currentTarget as HTMLElement, () => store.cancelLeaveGame())}
+      >
+        <div class="modal-card__header">
+          <span class="modal-card__title" id="leave-confirm-title">Leave this match?</span>
+        </div>
+        <p class="modal-card__confirm-text" id="leave-confirm-desc">
+          Leaving abandons the current hanchan immediately. You will return to the lobby without a saved match.
+        </p>
+        <div class="modal-card__actions">
+          <button
+            class="modal-card__btn modal-card__btn--secondary"
+            data-autofocus
+            @click=${() => store.cancelLeaveGame()}
+          >
+            Stay in Match
+          </button>
+          <button class="modal-card__btn modal-card__btn--danger" @click=${() => store.confirmLeaveGame()}>
+            Leave Match
+          </button>
+        </div>
+      </div>
     </div>
   `;
 }

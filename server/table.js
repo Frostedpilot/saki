@@ -56,7 +56,7 @@ function isKokushiRon(attempt) {
 // engine/tests/rules-config-parity.test.js fails if either file reintroduces a
 // hardcoded copy.
 const START_SCORE = RULES.startScore;
-const TOTAL_ROUNDS = 4; // East-only, 4 players
+const TOTAL_ROUNDS = 8; // Hanchan: East 1-4 + South 1-4, 4 players
 
 const { PHASE } = require('./phases');
 const Calls = require('./table-calls');
@@ -115,7 +115,7 @@ class Table {
     // EV_SINGULARITY). Settlement hooks use the tag to recognise their own win.
     this.lastPowerEvent = ['', '', '', ''];
     // Flow Gauge Economy (Spec §6): gauges persist across hands in a match.
-    // Initialized once so Tier 1 is reachable in East-only demo; afterwards
+    // Initialized once so Tier 1 is reachable from the first hand; afterwards
     // playOneHand restores/saves instead of resetting to 50.
     this.flowGauges = [50, 50, 50, 50];
     this.phase = PHASE.LOBBY;
@@ -443,7 +443,10 @@ class Table {
     if (this.journalDir && !this.journal) this.journal = replay.createJournal(this.seed);
     if (this.journal) replay.startKyoku(this.journal, seed);
     const state = core.createMatchState({ seed });
-    state.onDeadWallSwap = (slot, tile) => this.recordJournal(null, 'swap', { slot, tile });
+    let dealing = true;
+    state.onDeadWallSwap = (slot, tile) => this.recordJournal(null, dealing ? 'dealSwap' : 'swap', { slot, tile });
+    state.onDoraSeal = (seat, payload) => this.recordJournal(seat, 'seal', payload);
+    state.onDoraIndicatorSwap = (from, to) => this.recordJournal(null, 'doraSwap', { from, to });
     state.enableAwakening = true;
     state.powers = new PowerDispatcher();
     state.powersState = this.persistentPowerState;
@@ -468,13 +471,26 @@ class Table {
     state.scores = this.scores;
     state.bakaze = bakazeNum;
     state.dealer = dealer;
+    state.kyoku = kyoku;
+    state.totalRounds = this.totalRounds;
+    state.overtime = this.overtime;
+    state.honba = this.honba;
     state.armedTiers = [...this.armedTiers];
     state.powerSeats = [...this.powerSeats];
     core.setupDeadWall(state);
     core.dealHands(state);
-    // A roster's Phase 0 shaping (Yuuki T4) changes the dealt hand. Record the
-    // final hand so the journal verifier can rebuild the same starting shape
-    // without needing the power registry or armed tiers.
+    dealing = false;
+    // A roster's Phase 0 shaping (Yuuki T4 / normal Yuuki) changes the dealt
+    // hand. Record the final hand so the journal verifier can rebuild the same
+    // starting shape without needing the power registry or armed tiers. A
+    // harvest reservation (Takami) happens before dead-wall/hand allocation, so
+    // record that pre-deal request first.
+    for (let s = 0; s < 4; s++) {
+      const shape = state.dealShape && state.dealShape[s];
+      if (shape && shape.mode === 'harvest') {
+        this.recordJournal(s, 'harvest', { tiles: [...(shape.reserved || [])] });
+      }
+    }
     for (let s = 0; s < 4; s++) {
       if (state.dealShape && state.dealShape[s]) {
         this.recordJournal(s, 'shape', { hand: [...state.players[s].hand] });
@@ -485,6 +501,7 @@ class Table {
     const players = state.players.map((p, s) => {
       p.seat = s;
       p.isCpu = this.isCpuSeat(s);
+      p.calledDiscards = [];
       p.riichi = false;
       p.doubleRiichi = false;
       p.ippatsu = false;
@@ -532,6 +549,10 @@ class Table {
         }
         // Keep state.doraIndicators in step with ctx (powers score against it).
         state.doraIndicators = [...ctx.doraInd];
+        this.syncPowerState();
+        if (state.powers && typeof state.powers.enforceDoraOwnership === 'function') {
+          state.powers.enforceDoraOwnership(state);
+        }
         this.broadcast(P.evDoraIndicatorsUpdated({ doraIndicators: P.tilesToProtocol(ctx.doraInd) }));
       },
     };
@@ -876,12 +897,14 @@ class Table {
   }
 
   // The character turn-clock hook (getTurnClock, conventions.md phase 2c). The
-  // dispatcher supplies a 10s default; sanitise here so a hook that returns junk
-  // can never starve or freeze a human's turn. A power may also shorten the
-  // clock for the whole table (Yuuki's East-round 6s): take the shortest
-  // positive value offered by any seat, not just the acting seat's own hook.
+  // shared rules configuration supplies the base 5s per-turn clock; sanitise
+  // here so a hook that returns junk can never starve or freeze a human's
+  // turn. A power may still shorten the clock (e.g. Hisa's 4s pressure):
+  // take the shortest positive value offered by any seat, not just the acting
+  // seat's own hook. The extra 20s round time bank is sent alongside the
+  // per-turn clock and resets each hand.
   turnClockFor(seat) {
-    let seconds = 10;
+    let seconds = RULES.turnSeconds;
     const powers = this.ctx && this.ctx.state && this.ctx.state.powers;
     if (powers && typeof powers.getTurnClock === 'function') {
       for (let s = 0; s < 4; s++) {
@@ -889,7 +912,7 @@ class Table {
         if (Number.isFinite(v) && v > 0) seconds = Math.min(seconds, v);
       }
     }
-    return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 10;
+    return Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : RULES.turnSeconds;
   }
 
   syncPowerState() {
@@ -1035,7 +1058,7 @@ class Table {
       // Character turn clock (getTurnClock, phase 2c): the client renders and
       // enforces this locally; the server sends it once per turn, before the
       // action request opens.
-      this.room.sendTo(seat, P.turnTimer(this.turnClockFor(seat)));
+      this.room.sendTo(seat, P.turnTimer(this.turnClockFor(seat), RULES.roundExtraSeconds));
       // Human: wait for Discard / Riichi / Tsumo / Kan (client-computed hints).
       for (;;) {
         const a = await this.request(seat, new Set(['Discard', 'Riichi', 'Tsumo', 'Kan', 'Pass']));
@@ -1480,7 +1503,13 @@ class Table {
   // {end:false,next}.
   async doOwnKan(seat, me, kan) {
     const ctx = this.ctx;
-    const tile = kan.tile;
+    let tile = kan.tile;
+    // A kakan tile comes from the concealed hand and can be the red five;
+    // resolve the physical copy before chankan scoring so aka dora is kept.
+    if (kan.kind === 'kakan') {
+      const actual = me.hand.find((x) => same(x, tile));
+      if (actual !== undefined) tile = actual;
+    }
     // A kan changes the closed shape; any T4 draw/discard script is void.
     if (typeof core.cancelPlan === 'function') core.cancelPlan(seat, ctx.state);
 
@@ -1566,6 +1595,12 @@ class Table {
         })
       );
     }
+    // Notify other seats' onOpponentCall hooks for closed/open kans (open
+    // chi/pon/daiminkan go through applyOpenCallPowerHooks instead).
+    if (ctx.state.powers && typeof ctx.state.powers.broadcastCall === 'function') {
+      this.syncPowerState();
+      ctx.state.powers.broadcastCall(seat, kan.kind || 'kan', ctx.state);
+    }
     // The client cannot infer which tiles left the concealed hand for an own
     // kan (ankan removes four, kakan removes the fourth copy), so send the
     // authoritative hand before the rinshan draw. Open calls do the same in
@@ -1574,6 +1609,7 @@ class Table {
     if (!me.isCpu) {
       this.room.sendTo(seat, P.event(P.evHandUpdated({ hand: P.tilesToProtocol(sortHand([...me.hand])) })));
     }
+    H.clearTempFuritenOnCall(me);
     ctx.callsMade++;
     H.clearAllIppatsu(ctx.players);
     ctx.kansBy[seat]++;
@@ -1597,12 +1633,23 @@ class Table {
     if (this.powerOf(seat) !== 'none') {
       this.maybeActivateTier(seat, ctx.kanCount + 1);
     }
+    this.syncPowerState();
+    if (ctx.state.powers && typeof ctx.state.powers.prepareKanDora === 'function') {
+      ctx.state.powers.prepareKanDora(ctx.kanCount + 1, ctx.state);
+    }
     ctx.revealKanDora();
 
+    this.syncPowerState();
+    if (ctx.state.powers && typeof ctx.state.powers.prepareRinshanDraw === 'function') {
+      ctx.state.powers.prepareRinshanDraw(seat, ctx.rinshanIdx, ctx.state);
+    }
     const rt = ctx.dead[ctx.rinshanIdx++];
     if (rt === undefined) return { end: true, winner: -1, winBy: null };
     this.recordJournal(seat, 'rinshan', rt);
     me.hand.push(rt);
+    if (ctx.state.powers && typeof ctx.state.powers.enforceDoraOwnership === 'function') {
+      ctx.state.powers.enforceDoraOwnership(ctx.state);
+    }
     me.lastDrawn = rt;
     me.lastDrawWasKan = true;
     H.clearTempFuritenOnDraw(me); // a kan draw is still a draw
@@ -1712,6 +1759,10 @@ class Table {
     Powers.maybeActivateTier(this, seat, kanCount);
   }
 
+  usePower(seat, opts = {}) {
+    return Powers.activatePower(this, seat, opts);
+  }
+
   settlePowerHook(result) {
     return Powers.settlePowerHook(this, result);
   }
@@ -1790,6 +1841,9 @@ class Table {
       } catch (e) {
         warnOnce('onOpponentMeld', e);
       }
+    }
+    if (typeof state.powers.broadcastCall === 'function') {
+      state.powers.broadcastCall(caller, kind, state);
     }
   }
 

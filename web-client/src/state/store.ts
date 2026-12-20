@@ -58,6 +58,7 @@ export interface SuperpowerState {
   availableTiers?: TierInfo[];
   threat?: boolean;
   status?: string;
+  activationAvailable?: boolean;
 }
 
 export interface AvailableActions {
@@ -109,7 +110,14 @@ export class GameStore {
 
   // Screen
   public screen: 'lobby' | 'game' = 'lobby';
+  public showPowersGuide = false;
+  public leaveConfirmOpen = false;
   public connectionStatus: 'connecting' | 'connected' | 'disconnected' = 'disconnected';
+
+  // Ignore late RoomState pushes from a room the player just left. The server
+  // marks the mid-game seat disconnected before broadcasting, and this guard
+  // covers any snapshot already in flight. Cleared by Create/Join.
+  private awaitingFreshRoom = false;
 
   // Room
   public roomCode = '';
@@ -128,7 +136,7 @@ export class GameStore {
   // Game
   public roundWind: 'East' | 'South' | 'West' | 'North' = 'East';
   public roundNumber = 1;
-  public totalRounds = 4;
+  public totalRounds = 8;
   public honba = 0;
   public riichiSticks = 0;
   public scores: number[] = [25000, 25000, 25000, 25000];
@@ -177,11 +185,23 @@ export class GameStore {
   public hoveredDiscardWaitHint: Array<{ face: string; count: number }> | null = null;
 
   // Character turn clock (server `TurnTimer` from the getTurnClock hook, phase
-  // 2c). Advisory and enforced locally: on expiry during your own turn we
-  // tsumogiri. A call window is left alone — auto-passing could decline a win.
+  // 2c): 5s base per turn plus a 20s extra time bank for the entire hand/round.
+  // Advisory and enforced locally: once both the base clock and the remaining
+  // round bank expire during your own turn we tsumogiri. A call window is left
+  // alone — auto-passing could decline a win. The bank resets on GameStarted
+  // (each new hand/round) and persists across turns within that hand.
   public turnClockSeconds = 0;
   public turnClockRemaining = 0;
+  public turnBankSeconds = 0;
+  public turnBankRemaining = 0;
   private turnClockTimer: number | null = null;
+  private turnBankFresh = true;
+
+  public resetRoundTurnBank(): void {
+    this.turnBankSeconds = 0;
+    this.turnBankRemaining = 0;
+    this.turnBankFresh = true;
+  }
 
   private stopTurnClock(): void {
     if (this.turnClockTimer !== null) {
@@ -192,14 +212,47 @@ export class GameStore {
     this.turnClockRemaining = 0;
   }
 
-  private startTurnClock(seconds: number): void {
+  private startTurnClock(seconds: number, extraSeconds?: number): void {
     this.stopTurnClock();
+    if (Number.isFinite(extraSeconds) && (extraSeconds as number) >= 0) {
+      const cap = Math.floor(extraSeconds as number);
+      this.turnBankSeconds = cap;
+      if (this.turnBankFresh) {
+        this.turnBankRemaining = cap;
+        this.turnBankFresh = false;
+      } else if (this.turnBankRemaining > cap) {
+        this.turnBankRemaining = cap;
+      }
+    } else {
+      // Older TurnTimer messages without an extra time bank mean no bank.
+      this.turnBankSeconds = 0;
+      this.turnBankRemaining = 0;
+      this.turnBankFresh = false;
+    }
     if (!Number.isFinite(seconds) || seconds <= 0) return;
     this.turnClockSeconds = Math.floor(seconds);
     this.turnClockRemaining = this.turnClockSeconds;
     this.turnClockTimer = window.setInterval(() => {
-      this.turnClockRemaining = Math.max(0, this.turnClockRemaining - 1);
-      if (this.turnClockRemaining === 0) {
+      // Local, advisory clock: pause while a blocking overlay is open so
+      // reading a modal/guide can never cost the player a turn.
+      if (this.showPowersGuide || this.leaveConfirmOpen) return;
+      if (this.turnClockRemaining > 0) {
+        this.turnClockRemaining--;
+        if (this.turnClockRemaining === 0 && this.turnBankRemaining <= 0) {
+          this.stopTurnClock();
+          this.onTurnClockExpired();
+          this.notify();
+          return;
+        }
+      } else if (this.turnBankRemaining > 0) {
+        this.turnBankRemaining--;
+        if (this.turnBankRemaining === 0) {
+          this.stopTurnClock();
+          this.onTurnClockExpired();
+          this.notify();
+          return;
+        }
+      } else {
         this.stopTurnClock();
         this.onTurnClockExpired();
       }
@@ -218,7 +271,9 @@ export class GameStore {
     }
     const tile = this.drawnTile ?? this.hand[this.hand.length - 1] ?? null;
     if (!tile) return;
-    this.addLog('turn', `Turn clock expired — auto-discarded ${tileToFace(tile)}.`);
+    const face = tileToFace(tile);
+    this.addLog('turn', `Turn clock expired — auto-discarded ${face}.`);
+    this.showToast(`Time expired — auto-discarded ${face}.`, 'info');
     this.discard(tile);
   }
 
@@ -239,11 +294,26 @@ export class GameStore {
   }
 
   public logs: GameLogEntry[] = [];
+  public logTotal = 0;
   public isLogExpanded = true;
+
+  public resetLogs(): void {
+    this.logs = [];
+    this.logTotal = 0;
+  }
 
   public toggleLog(): void {
     this.isLogExpanded = !this.isLogExpanded;
     this.notify();
+  }
+
+  private clearLobbyFeedback(): void {
+    if (this.toastTimer) {
+      clearTimeout(this.toastTimer);
+      this.toastTimer = null;
+    }
+    this.toast = null;
+    this.resetLogs();
   }
 
   public addLog(category: GameLogEntry['category'], message: string, details?: string): void {
@@ -257,6 +327,7 @@ export class GameStore {
       details,
     };
     this.logs.push(entry);
+    this.logTotal++;
     if (this.logs.length > 120) this.logs.shift();
     this.notify();
 
@@ -328,6 +399,7 @@ export class GameStore {
       this.cutinTimer = null;
     }
     this.stopTurnClock();
+    this.awaitingFreshRoom = false;
     this.toast = null;
     this.screen = 'lobby';
     this.roomCode = '';
@@ -337,7 +409,7 @@ export class GameStore {
 
     this.roundWind = 'East';
     this.roundNumber = 1;
-    this.totalRounds = 4;
+    this.totalRounds = 8;
     this.honba = 0;
     this.riichiSticks = 0;
     this.scores = [25000, 25000, 25000, 25000];
@@ -363,8 +435,11 @@ export class GameStore {
     this.hoveredTileKind = null;
     this.lastDiscard = null;
     this.hoveredDiscardWaitHint = null;
+    this.resetRoundTurnBank();
     this.cutin = null;
-    this.logs = [];
+    this.showPowersGuide = false;
+    this.leaveConfirmOpen = false;
+    this.resetLogs();
   }
 
   public get dealerSeat(): number {
@@ -400,22 +475,37 @@ export class GameStore {
   }
 
   public createRoom(): void {
+    this.awaitingFreshRoom = false;
+    this.clearLobbyFeedback();
     this.socket.send({
       CreateRoom: {
-        length: 'EastOnly',
+        length: 'Hanchan',
         rules: {},
       },
     });
+    this.notify();
   }
 
   public joinRoom(code: string): void {
-    this.socket.send({ JoinRoom: { code } });
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
+      this.showToast('Enter a room code to join.', 'error');
+      return;
+    }
+    this.awaitingFreshRoom = false;
+    this.clearLobbyFeedback();
+    this.socket.send({ JoinRoom: { code: trimmed } });
+    this.notify();
   }
 
   public setPowers(powerSeats: string[]): void {
     this.powerSeats = [...powerSeats];
     this.socket.send({ SetPowers: { power_seats: powerSeats } });
     this.notify();
+  }
+
+  public usePower(tile: string, target: number): void {
+    this.socket.send({ UsePower: { tile, target } });
   }
 
   public setCpuLevel(level: string): void {
@@ -433,6 +523,9 @@ export class GameStore {
   }
 
   public startGame(): void {
+    // A rematch in the same room is a fresh match; never carry the previous
+    // match's (or a lobby error's) log entries into it.
+    this.resetLogs();
     this.socket.send({ StartGame: {} });
   }
 
@@ -443,11 +536,13 @@ export class GameStore {
     const melds = this.melds[this.yourSeat] || [];
     const closed = (m: PlayerMeld) => /^ankan$|^closedkan$/i.test(String(m.callType || ''));
     if (melds.some((m) => !closed(m))) return;
-    const meldTiles = melds.flatMap((m) => m.tiles.slice(0, m.tiles.length === 4 ? 3 : m.tiles.length));
     const allTiles = [...this.hand, ...(this.drawnTile ? [this.drawnTile] : [])];
     for (let i = 0; i < allTiles.length; i++) {
       const remaining = allTiles.filter((_, idx) => idx !== i);
-      if (shantenOfTiles([...remaining, ...meldTiles]) === 0) {
+      // Do not fold meld tiles back into the concealed shape: syanten infers
+      // the number of fixed melds from the concealed hand length and must not
+      // be allowed to rearrange open/closed kan tiles into different sets.
+      if (shantenOfTiles(remaining) === 0) {
         this.riichiCandidateIndices.add(i);
       }
     }
@@ -463,6 +558,31 @@ export class GameStore {
     this.isRiichiMode = false;
     this.riichiCandidateIndices.clear();
     this.notify();
+  }
+
+  public openPowersGuide(): void {
+    this.showPowersGuide = true;
+    this.notify();
+  }
+
+  public closePowersGuide(): void {
+    this.showPowersGuide = false;
+    this.notify();
+  }
+
+  public requestLeaveGame(): void {
+    this.leaveConfirmOpen = true;
+    this.notify();
+  }
+
+  public cancelLeaveGame(): void {
+    this.leaveConfirmOpen = false;
+    this.notify();
+  }
+
+  public confirmLeaveGame(): void {
+    this.leaveConfirmOpen = false;
+    this.leaveRoom();
   }
 
   public resetTurnActions(): void {
@@ -650,14 +770,11 @@ export class GameStore {
 
   public getTenpaiWaits(handTiles?: ProtocolTile[]): Array<{ face: string; count: number }> {
     const tiles = handTiles || this.hand;
-    // An open hand has fewer concealed tiles than 13. `syanten` needs the full
-    // 13-tile shape, so materialise each meld as its 3-tile equivalent (a kan
-    // contributes three for shape; its fourth copy is irrelevant here).
-    const melded = (this.melds[this.yourSeat] || []).flatMap((m) =>
-      m.tiles.slice(0, m.tiles.length === 4 ? 3 : m.tiles.length)
-    );
-    const analysis = [...tiles, ...melded];
-    const h = hairiOfTiles(analysis);
+    // Analyze only concealed tiles. Fixed open/closed melds (chi, pon, kan)
+    // must not be flattened back into the concealed shape, or syanten could
+    // rearrange their forced tiles into different sets and report impossible
+    // winning tiles. Syanten infers the meld count from the concealed length.
+    const h = hairiOfTiles(tiles);
     if (h.now !== 0 || !h.wait) return [];
 
     const waits: Array<{ face: string; count: number }> = [];
@@ -747,11 +864,16 @@ export class GameStore {
   }
 
   public leaveRoom(): void {
+    this.awaitingFreshRoom = true;
+    this.leaveConfirmOpen = false;
+    this.showPowersGuide = false;
     this.socket.send('LeaveRoom');
     this.screen = 'lobby';
     this.roomCode = '';
     this.roundEndModal = null;
     this.isGameOver = false;
+    this.cutin = null;
+    this.clearLobbyFeedback();
     this.notify();
   }
 
@@ -807,6 +929,14 @@ export class GameStore {
         userFriendlyMsg = 'Wait for your turn to act.';
       } else if (haystack.includes('callwindowclosed')) {
         userFriendlyMsg = 'Call window is already closed.';
+      } else if (haystack.includes('notinaroom')) {
+        userFriendlyMsg = 'You are not in a room. Create or join one first.';
+      } else if (haystack.includes('roomnotfound')) {
+        userFriendlyMsg = 'Room not found. Check the code and try again.';
+      } else if (haystack.includes('alreadyinroom')) {
+        userFriendlyMsg = 'You are already in a room.';
+      } else if (haystack.includes('roomfull')) {
+        userFriendlyMsg = 'That room is full or already in a match.';
       }
       this.showToast(userFriendlyMsg, 'error');
       this.addLog('rule', `Action Rejected: ${errCode}${userFriendlyMsg}`, details);
@@ -815,6 +945,11 @@ export class GameStore {
     }
 
     if ('RoomState' in msg) {
+      // A LeaveRoom mid-match makes the server substitute a bot and broadcast a
+      // RoomState that still names this seat. Ignore it until we deliberately
+      // create or join a room, otherwise the empty home screen is replaced by a
+      // ghost room lobby whose Start button can only fail.
+      if (this.awaitingFreshRoom) return;
       const rs = msg.RoomState;
       this.roomCode = rs.code;
       this.hostSeat = rs.host_seat;
@@ -844,7 +979,7 @@ export class GameStore {
     }
 
     if ('TurnTimer' in msg) {
-      this.startTurnClock(msg.TurnTimer.seconds);
+      this.startTurnClock(msg.TurnTimer.seconds, msg.TurnTimer.extra_seconds);
       return;
     }
 
@@ -856,6 +991,7 @@ export class GameStore {
     if ('GameOver' in msg) {
       this.scores = msg.GameOver.final_scores;
       this.isGameOver = true;
+      this.leaveConfirmOpen = false;
       this.addLog(
         'win',
         `🏁 Game Over! Final Scores: ${this.scores.map((s, i) => `${this.getSeatName(i)}: ${s}`).join(' | ')}`

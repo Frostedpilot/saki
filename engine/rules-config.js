@@ -20,6 +20,8 @@ const RULES = {
   honbaRon: 300, // per win on ron
   minHan: 1,
   overtimeMinHan: 2, // ryanhan-shibari during enchousen
+  turnSeconds: 5, // base decision clock per turn
+  roundExtraSeconds: 20, // extra time bank for the entire hand/round
   notenTotal: 3000, // points moved at an exhaustive draw (1 tenpai: +3000/-1000)
   maxKan: 4,
   rinshanSlots: 4,

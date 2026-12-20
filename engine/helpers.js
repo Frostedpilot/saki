@@ -71,6 +71,9 @@ function getWaits(player, players, dead, ctxBase) {
 
 const isDiscardFuriten = (player, waits) => {
   const disc = new Set(player.discards.map(norm));
+  // A tile called by another player leaves the river visually, but it is still
+  // one of the discarder's own discards for furiten purposes.
+  for (const d of player.calledDiscards || []) disc.add(norm(d));
   return waits.some((w) => disc.has(w));
 };
 
@@ -78,6 +81,12 @@ const isDiscardFuriten = (player, waits) => {
 // winning tile means permanent furiten for the remainder of the kyoku
 // (reference: furiten.majs keeps furiten while status riichi is set).
 function clearTempFuritenOnDraw(player) {
+  if (!player.riichi && !player.doubleRiichi) player.tempFuriten = false;
+}
+
+// Same guard for an own call (pon/chi/kan): taking a tile yourself breaks the
+// same-turn furiten even without drawing. Riichi permanent furiten stays.
+function clearTempFuritenOnCall(player) {
   if (!player.riichi && !player.doubleRiichi) player.tempFuriten = false;
 }
 // Ron attempt on a discard with furiten enforcement.
@@ -308,6 +317,7 @@ module.exports = {
   clearAllIppatsu,
   ankanKeepsWaits,
   clearTempFuritenOnDraw,
+  clearTempFuritenOnCall,
   isSuufonRenda,
   isSuukaikanAbort,
   isNagashi,

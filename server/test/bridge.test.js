@@ -326,7 +326,7 @@ test('full bridge match (1 human + 3 CPU) completes with GameOver', { timeout: 9
     console.log('[test] welcome ok');
 
     // CreateRoom → RoomState (host seat 0)
-    client.send({ CreateRoom: { length: 'EastOnly', rules: {} } });
+    client.send({ CreateRoom: { length: 'Hanchan', rules: {} } });
     const rs1 = await client.nextWhere((m) => m.RoomState);
     const room = rs1.RoomState;
     assert.equal(room.your_seat, 0);
@@ -340,6 +340,7 @@ test('full bridge match (1 human + 3 CPU) completes with GameOver', { timeout: 9
     const g = gs.Event.GameStarted;
     assert.equal(g.hand.length, 13, 'dealt 13-tile hand');
     assert.equal(g.round_number, 1, 'GameStarted round_number is one-based');
+    assert.equal(g.total_rounds, 8, 'every match is a full 8-hand hanchan');
     assert.equal(g.scores.length, 4);
     console.log('[test] game started, waiting for GameOver');
 
@@ -436,7 +437,7 @@ test(
       client.send({ Hello: { protocol_version: 6, session_token: null, display_name: 'PowersTester' } });
       await client.nextWhere((m) => m.Welcome);
 
-      client.send({ CreateRoom: { length: 'EastOnly', rules: {} } });
+      client.send({ CreateRoom: { length: 'Hanchan', rules: {} } });
       await client.nextWhere((m) => m.RoomState);
 
       // Host sets a mixed table: two normal-type (yuu, saki-normal), one flow.

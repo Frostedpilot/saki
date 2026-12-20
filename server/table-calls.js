@@ -230,9 +230,12 @@ async function doOpenCall(table, q, from, tile, kind) {
     tiles.push(qp.hand.splice(i, 1)[0]);
   }
   ctx.players[from].discards.pop();
+  if (!Array.isArray(ctx.players[from].calledDiscards)) ctx.players[from].calledDiscards = [];
+  ctx.players[from].calledDiscards.push(tile);
   ctx.players[from].discardsCalled = (ctx.players[from].discardsCalled || 0) + 1;
   tiles.push(tile);
   qp.melds.push({ tiles, open: true, type: kind === 'daiminkan' ? 'kan' : 'pon' });
+  H.clearTempFuritenOnCall(qp);
   table.recordJournal(q, 'call', { kind, tiles: [...tiles], from, called: tile });
   table.broadcast(
     P.evPlayerCalled({
@@ -389,8 +392,11 @@ async function doOpenChi(table, q, from, tile, chosen) {
   indices.sort((a, b) => b - a).forEach((i) => tiles.push(qp.hand.splice(i, 1)[0]));
   if (tiles.length !== 3) return null; // shouldn't happen (validated)
   ctx.players[from].discards.pop();
+  if (!Array.isArray(ctx.players[from].calledDiscards)) ctx.players[from].calledDiscards = [];
+  ctx.players[from].calledDiscards.push(tile);
   ctx.players[from].discardsCalled = (ctx.players[from].discardsCalled || 0) + 1;
   qp.melds.push({ tiles, open: true, type: 'chi' });
+  H.clearTempFuritenOnCall(qp);
   table.recordJournal(q, 'call', { kind: 'chi', tiles: [...tiles], from, called: tile });
   table.broadcast(
     P.evPlayerCalled({

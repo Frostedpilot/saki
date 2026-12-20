@@ -8,7 +8,7 @@
 }
 
 .saki-card {
-  --card-w: 52px;
+  --card-w: 60px;
   --card-h: calc(var(--card-w) * 1.44);
   width: var(--card-w);
   height: var(--card-h);
@@ -42,56 +42,50 @@
   }
 }
 
-/* Hover popup card (magnified view showing full character ability text) */
+/* Hover/focus preview (lobby picker only): fixed and viewport-clamped so it can
+   never run off an edge or collide with a corner card. The huge spread shadow
+   acts as a lightbox scrim while the preview is open. */
 .saki-card-preview {
   display: none;
-  position: absolute;
-  bottom: calc(100% + 10px);
+  position: fixed;
+  top: 50%;
   left: 50%;
-  transform: translateX(-50%);
-  --preview-w: clamp(210px, 25vw, 250px);
+  --preview-w: clamp(260px, 22vw, 340px);
   --preview-h: calc(var(--preview-w) * 1.44);
   width: var(--preview-w);
   height: var(--preview-h);
-  border-radius: 12px;
+  border-radius: 16px;
   background-image: url('/images/sakicardsv13.png');
   background-repeat: no-repeat;
   background-size: calc(var(--preview-w) * 9) calc(var(--preview-h) * 7);
   box-shadow:
-    0 12px 30px rgba(0, 0, 0, 0.9),
-    0 0 20px rgba(255, 215, 0, 0.6);
-  z-index: 1000;
+    0 0 0 100vmax rgba(4, 8, 14, 0.78),
+    0 24px 60px rgba(0, 0, 0, 0.95),
+    0 0 28px rgba(255, 215, 0, 0.55);
+  z-index: 5500;
   pointer-events: none;
-  animation: cardPopupFade 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transform: translate(-50%, -50%);
+  animation: cardPopupFade 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.saki-card-wrapper:hover .saki-card-preview {
+.saki-card-wrapper.has-preview:hover .saki-card-preview,
+.saki-card-wrapper.has-preview:focus-visible .saki-card-preview {
   display: block;
 }
 
-/* Tooltip alignment overrides depending on corner */
-.saki-card-wrapper--top .saki-card-preview {
-  bottom: auto;
-  top: calc(100% + 10px);
-}
-.saki-card-wrapper--left .saki-card-preview {
-  left: 0;
-  transform: none;
-}
-.saki-card-wrapper--right .saki-card-preview {
-  left: auto;
-  right: 0;
-  transform: none;
+.saki-card-wrapper.has-preview {
+  cursor: zoom-in;
+  border-radius: 6px;
 }
 
 @keyframes cardPopupFade {
   from {
     opacity: 0;
-    transform: translate(-50%, 8px) scale(0.96);
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.96);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, 0) scale(1);
+    transform: translate(-50%, -50%) scale(1);
   }
 }
 

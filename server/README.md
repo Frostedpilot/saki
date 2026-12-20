@@ -2,7 +2,7 @@
 
 WebSocket bridge that speaks **riichi_mahjong_rs protocol v6**, driving the
 **saki** engine + supernatural power framework to serve a 1-human + 3-CPU
-East-only mahjong match rendered by the existing WASM web client.
+Full hanchan mahjong match rendered by the existing WASM web client.
 
 ## Quick start
 
@@ -40,9 +40,9 @@ Browser (WASM client)  ←→  WebSocket (JSON, protocol v6)  ←→  index.js (
 
 ## Game configuration
 
-- **East only** (tonpuusen): 4 rounds (East 1–4)
+- **Hanchan**: 8 rounds (East 1–4 + South 1–4)
 - **1 human** (host seat 0) + **3 CPU** seats
-- **Saki power framework**: each seat can be assigned any of the **eight**
+- **Saki power framework**: each seat can be assigned any of the **twelve**
   registered Saki-character rosters from a dedicated character screen. It appears
   as part of room creation — after picking a game mode (Create Room →
   モード選択 → 東風), the host assigns one character per seat before the room is
@@ -55,7 +55,7 @@ Browser (WASM client)  ←→  WebSocket (JSON, protocol v6)  ←→  index.js (
 ## Character powers
 
 The character screen (host only) assigns one character per seat; `None`
-disables powers for that seat. All eight rosters live in
+disables powers for that seat. All twelve rosters live in
 `engine/powers/rosters/`:
 
 | Registry key | Roster file | Character | Power type |
@@ -64,13 +64,32 @@ disables powers for that seat. All eight rosters live in
 | `saki-normal` | `saki-normal.js` | Saki Miyanaga ("Ridge Bias / Ridge Resonance") | **normal** |
 | `nodoka` | `nodoka.js` | Nodoka Haramura | flow |
 | `yuuki` | `yuuki.js` | Yuuki Kataoka | flow |
+| `yuuki-normal` | `yuuki-normal.js` | Yuuki Kataoka (First Dealer normal roll) | **normal** |
 | `mako` | `mako.js` | Mako Someya | flow |
 | `hisa` | `hisa.js` | Hisa Takei | flow |
 | `koromo` | `koromo.js` | Koromo Amae | flow |
+| `koromo-normal` | `koromo-normal.js` | Koromo Amae (Lunar Clock) | **normal** |
 | `yuu` | `achiga.js` | Yuu Matsumi (Achiga) | **normal** |
+| `kuro` | `kuro.js` | Kuro Matsumi (Achiga) | **normal** |
+| `takami` | `takami.js` | Takami Shibuya (Shiraitodai) | **normal** |
 
-Two are **normal-type** passives: they sit outside the Flow economy (gauge pinned
-at 0, no tiers) and the client renders a `PASSIVE` pill instead of a meter. See
+Six are **normal-type** passives: they sit outside the Flow economy (gauge pinned
+at 0, no tiers) and the client renders a `PASSIVE` pill instead of a meter. Kuro
+also has a one-shot manual activation (`UsePower`) that sends a chosen dora to an
+opponent's next draw, and her starting-hand tiles follow the same hypergeometric
+`D/R` dora funnel as her live draws while every passive dora stays out of
+opponents' hands (3 copies of each active kind and all reds are guaranteed; the
+4th dora has a 50% dead-wall loss chance; kan dora adds live-wall copies and
+rolls the coin only when all 4 are live; at overflow every Kuro draw is dora from
+the pool while opponents keep zero live-dora weight until forced or another power
+interacts); normal Yuuki's power stays active while she
+remains the first East dealer (dealer repeats included) and opponent calls halve
+her draw boost for the rest of the round; Takami harvests her own first discard
+each hand into her All-Last starting hand; normal Koromo runs a repeating 8-hand
+lunar cycle (advancing on every hand including dealer repeats) whose illumination
+scales draw weights, high-value dora/yakuhai bias, opponent useless-tile
+attraction and clouding by opponent calls (4 calls = 50% floor), with a locked
+Haitei anchor guaranteeing a winning final tile below 20 live tiles. See
 `docs/abilities.md` and `docs/protocol.md`.
 
 Rosters are loaded through `try { … } catch { /* roster missing */ }` blocks, so a
@@ -101,9 +120,10 @@ implemented — see `table.js` (`checkKyuushu`, `checkLapAbort`, `abortHand`,
 scores and the client derives final standings with `applyOkaUma` (mirroring
 `engine/helpers.js`).
 
-> **Turn clock is advisory.** The acting human gets a `TurnTimer`
-> (`getTurnClock`, default 10 s) and the client counts it down and tsumogiris at
-> zero, but there is no server-side timeout — a client that ignores the timer
+> **Turn clock is advisory.** The acting human gets a `TurnTimer` with a 5 s
+> per-turn base (`getTurnClock`) plus a 20 s extra time bank for the entire
+> hand/round; the client counts the base down first, then the round bank, and
+> tsumogiris when both expire. There is no server-side timeout — a client that ignores the timer
 > keeps its turn, so the hook cannot stall or enforce a seat.
 
 > **Reconnection caveat.** The client *attempts* to reconnect every 2 s

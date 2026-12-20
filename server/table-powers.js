@@ -82,6 +82,15 @@ function broadcastPowerStatus(table) {
           warnOnce('getHudAdvice', e);
         }
       }
+      let status = '';
+      if (hooks && typeof hooks.getStatus === 'function') {
+        status = callHook(hooks, 'getStatus', state) || '';
+      }
+      let activationAvailable;
+      if (hooks && typeof hooks.canActivate === 'function') {
+        const can = callHook(hooks, 'canActivate', state);
+        if (can !== null && can !== undefined) activationAvailable = !!can;
+      }
       table.broadcast(
         P.evSuperpowerIndicator({
           seat: s,
@@ -92,6 +101,8 @@ function broadcastPowerStatus(table) {
           description: desc,
           armedTier: 0,
           availableTiers: [],
+          status,
+          activationAvailable,
         })
       );
       continue;
@@ -346,6 +357,44 @@ function maybeActivateTier(table, seat, kanCount) {
   }
 }
 
+// Manual one-shot activation for normal-type powers (Kuro's dora send). Flow
+// tiers arm through setArmedTier / SelectPowerTier instead.
+function activatePower(table, seat, opts = {}) {
+  syncPowerState(table);
+  const power = table.powerOf(seat);
+  if (!power || power === 'none') {
+    if (typeof table.sendError === 'function') table.sendError(seat, 'InvalidAction', 'seat has no power');
+    return { ok: false, reason: 'no-power' };
+  }
+  const state = table.ctx && table.ctx.state;
+  const hooks = state && state.powers ? state.powers.hooksFor(seat) : null;
+  if (!hooks || typeof hooks.tryActivate !== 'function') {
+    if (typeof table.sendError === 'function') {
+      table.sendError(seat, 'InvalidAction', `${power} has no manual activation`);
+    }
+    return { ok: false, reason: 'no-activation' };
+  }
+  const res = callHook(hooks, 'tryActivate', state, opts || {});
+  if (!res || !res.ok) {
+    const reason = (res && res.reason) || 'activation-failed';
+    if (typeof table.sendError === 'function') table.sendError(seat, 'InvalidAction', reason);
+    return res || { ok: false, reason };
+  }
+  const eventType = (res.event && res.event.type) || 'NORMAL_ACTIVATION';
+  recordPowerEvent(table, seat, eventType);
+  console.log(`[bridge] normal power ${power} activated ${eventType} for seat ${seat}`);
+  table.broadcast(
+    P.evPowerActivated({
+      player: P.seatWind(seat, table.ctx.dealer),
+      power,
+      tier: 0,
+      eventType,
+    })
+  );
+  table.broadcastPowerStatus();
+  return res;
+}
+
 function settlePowerHook(table, result) {
   try {
     if (typeof table.ctx.state.powers.onSettlement === 'function') {
@@ -379,6 +428,7 @@ module.exports = {
   broadcastPowerStatus,
   maybeActivateTurnPower,
   maybeActivateTier,
+  activatePower,
   settlePowerHook,
   beforeWinScore,
 };

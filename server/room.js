@@ -64,7 +64,7 @@ class Room {
   constructor(server, code, opts) {
     this.server = server;
     this.code = code;
-    this.length = opts.length || 'EastOnly';
+    this.length = opts.length || 'Hanchan';
     this.rules = opts.rules || {};
     this.seats = [null, null, null, null];
     this.hostSeat = 0;
@@ -83,6 +83,10 @@ class Room {
   sendTo(seat, msg) {
     const s = this.seats[seat];
     if (!s || s.kind !== 'human') return;
+    // A disconnected/left human is kept in the seat as a placeholder while the
+    // table substitutes a bot, but must not be sent a RoomState: receiving one
+    // after a deliberate LeaveRoom drags the client back into a dead room lobby.
+    if (s.connected === false) return;
     try {
       if (s.ws.readyState === 1) s.ws.send(JSON.stringify(msg));
     } catch {
@@ -189,7 +193,21 @@ class Room {
       return;
     }
     if (Array.isArray(powerSeats) && powerSeats.length === 4) {
-      const valid = ['none', 'saki', 'hisa', 'koromo', 'yuuki', 'mako', 'nodoka', 'saki-normal', 'yuu'];
+      const valid = [
+        'none',
+        'saki',
+        'hisa',
+        'koromo',
+        'yuuki',
+        'yuuki-normal',
+        'mako',
+        'nodoka',
+        'saki-normal',
+        'koromo-normal',
+        'yuu',
+        'kuro',
+        'takami',
+      ];
       const dropped = [];
       this.powerSeats = powerSeats.map((p, i) => {
         if (valid.includes(p)) return p;

@@ -75,7 +75,7 @@ function roomState(opts) {
   // when these are missing (serde #[serde(default)]), so an empty rules {}
   // object is fine.
   msg.rules = opts.rules !== undefined ? opts.rules : {};
-  msg.length = opts.length || 'EastOnly';
+  msg.length = opts.length || 'Hanchan';
   if (opts.cpuConfigs) msg.cpu_configs = opts.cpuConfigs;
   if (opts.powerSeats) msg.power_seats = opts.powerSeats;
   return { RoomState: msg };
@@ -90,8 +90,10 @@ function gameOver(finalScores) {
 function errorMessage(code, message) {
   return { Error: { code, message } };
 }
-function turnTimer(seconds) {
-  return { TurnTimer: { seconds } };
+function turnTimer(seconds, extraSeconds) {
+  const msg = { seconds };
+  if (extraSeconds !== undefined && extraSeconds !== null) msg.extra_seconds = extraSeconds;
+  return { TurnTimer: msg };
 }
 
 // ----------------------------------------------------------- server events
@@ -246,6 +248,7 @@ function evSuperpowerIndicator({
   type,
   threat,
   status,
+  activationAvailable,
 }) {
   return {
     SuperpowerIndicator: {
@@ -259,6 +262,7 @@ function evSuperpowerIndicator({
       available_tiers: availableTiers || [],
       ...(threat ? { threat: true } : {}),
       ...(status ? { status } : {}),
+      ...(activationAvailable !== undefined ? { activation_available: !!activationAvailable } : {}),
     },
   };
 }
@@ -295,7 +299,7 @@ function parseClientMessage(text) {
         display_name: payload.display_name ?? '',
       };
     case 'CreateRoom':
-      return { ok: true, kind, length: payload.length ?? 'EastOnly', rules: payload.rules ?? {} };
+      return { ok: true, kind, length: payload.length ?? 'Hanchan', rules: payload.rules ?? {} };
     case 'JoinRoom':
       return { ok: true, kind, code: String(payload.code ?? '').toUpperCase() };
     case 'SetCpuConfigs':
@@ -304,6 +308,17 @@ function parseClientMessage(text) {
       return { ok: true, kind, power_seats: payload.power_seats ?? null };
     case 'SelectPowerTier':
       return { ok: true, kind, tier: typeof payload.tier === 'number' ? payload.tier : 0 };
+    case 'UsePower': {
+      let tile = payload.tile;
+      if (tile && typeof tile === 'object') tile = tileToSaki(tile);
+      if (typeof tile !== 'string' || !tile) return { ok: false };
+      return {
+        ok: true,
+        kind,
+        tile,
+        target: Number.isInteger(payload.target) ? payload.target : undefined,
+      };
+    }
     case 'StartGame':
       return { ok: true, kind, cpu_configs: payload.cpu_configs ?? null };
     case 'Action':

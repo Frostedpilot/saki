@@ -80,3 +80,30 @@ test('discard furiten still blocks even without temp flag', () => {
   assert.equal(att.blocked, true);
   assert.equal(att.reason, 'discard');
 });
+
+test('a called discard still counts for discard furiten', () => {
+  // The called tile leaves the river visually (popped into calledDiscards),
+  // but it remains one of the discarder's own discards for furiten.
+  const p = mkP({ discards: [], calledDiscards: ['3p'] });
+  const waits = H.getWaits(p, plist(p), [], C({}));
+  assert.ok(waits.includes('3p'));
+  assert.equal(H.isDiscardFuriten(p, waits), true);
+  const att = H.tryRon(p, '3p', C({}), plist(p), []);
+  assert.equal(att.win, false);
+  assert.equal(att.blocked, true);
+  assert.equal(att.reason, 'discard');
+});
+
+test('an own call clears temporary furiten, but riichi permanent furiten survives', () => {
+  const p = mkP({ tempFuriten: true });
+  H.clearTempFuritenOnCall(p);
+  assert.equal(p.tempFuriten, false);
+  const att = H.tryRon(p, '3p', C({}), plist(p), []);
+  assert.equal(att.win, true);
+
+  for (const over of [{ riichi: true }, { doubleRiichi: true }, { riichi: true, doubleRiichi: true }]) {
+    const r = mkP({ tempFuriten: true, ...over });
+    H.clearTempFuritenOnCall(r);
+    assert.equal(r.tempFuriten, true, `riichi permanent furiten survives ${JSON.stringify(over)}`);
+  }
+});

@@ -87,12 +87,13 @@ used for reconnection (there is no reconnection support).
 ```ts
 type ClientMessage =
   | { Hello: { display_name: string; protocol_version?: number } }
-  | { CreateRoom: { length: string; rules: Record<string, unknown> } }
+  | { CreateRoom: { length: 'Hanchan'; rules: Record<string, unknown> } }
   | { JoinRoom: { code: string } }
   | 'LeaveRoom'
   | { SetCpuConfigs: { cpu_configs: Array<{ level: string; personality: string }> } }
   | { SetPowers: { power_seats: string[] } }
   | { SelectPowerTier: { tier: number } }
+  | { UsePower: { tile: string | ProtocolTile; target: number } }
   | { StartGame: Record<string, unknown> }
   | { Action: ClientAction }
   | 'ReadyNextRound'
@@ -116,6 +117,13 @@ type ClientAction =
 `SelectPowerTier` is special-cased at the top level in `server/index.js`: it is
 routed to the room even inside an `Action`, before `submitAction`.
 
+`UsePower` is the top-level one-shot activation channel for normal-type powers
+(currently Kuro Matsumi's Dora Send). `tile` is a saki tile string (`"0m"`,
+`"5p"`, …) or a protocol tile object; `target` is an opponent seat index 0–3.
+The server replies with `Error { code: 'InvalidAction', message: <reason> }`
+when the power is disabled/used, the target is invalid or reserved, or no live
+copy of that dora exists; success broadcasts `PowerActivated`.
+
 ### Room rules and seat constraints
 
 Enforced in `server/index.js`; violations return `{ Error: { code, message } }`:
@@ -129,9 +137,11 @@ Enforced in `server/index.js`; violations return `{ Error: { code, message } }`:
 | `Action` with no game running | `InvalidAction` |
 | Unrecognised top-level message | `InvalidMessage` |
 
+`CreateRoom.length` must be `'Hanchan'` (the server default); `'EastOnly'` is rejected with `InvalidRules`.
+
 `SetPowers` must arrive **before** `StartGame` — the roster is assigned at game
 creation. `power_seats` is a 4-element array of roster keys
-(`saki`, `saki-normal`, `hisa`, `koromo`, `yuuki`, `mako`, `nodoka`, `yuu`, `none`),
+(`saki`, `saki-normal`, `hisa`, `koromo`, `yuuki`, `yuuki-normal`, `mako`, `nodoka`, `yuu`, `kuro`, `takami`, `none`),
 positionally mapped to seats 0–3. The room pre-fills it with
 `['saki','nodoka','koromo','yuuki']` unless `SAKI_POWER_SEATS` overrides it.
 
@@ -146,7 +156,7 @@ type ServerMessage =
   | { Event: ServerEvent }
   | { GameOver: { final_scores: number[] } }
   | { Error: { code: string; message: string } }
-  | { TurnTimer: { seconds: number } };
+  | { TurnTimer: { seconds: number; extra_seconds?: number } };
 ```
 
 ### Events (always wrapped in `{ "Event": { … } }`)
@@ -185,6 +195,8 @@ interface SuperpowerIndicatorEvent {
     tier: number; name: string; cost: number;
     canAfford: boolean; canActivate: boolean;
   }>;
+  status?: string;                 // roster HUD status line
+  activation_available?: boolean;  // normal-type one-shot power ready (Kuro)
 }
 ```
 
@@ -244,13 +256,17 @@ blocks on `Action`.
 
 ## 7. Server capabilities
 
-The server plays **East-only tonpuusen, 1 human + 3 CPU** and deliberately omits
+The server plays **full hanchan (8 rounds, East + South), 1 human + 3 CPU** and deliberately omits
 pao, sanma, reconnection, and oka/uma. See `server/README.md` §"Excluded features"
 and the rules table in the root README.
 
 `TurnTimer` is sent to the acting human when a turn opens, carrying that seat's
-character clock (`getTurnClock`, default 10 s). The client counts it down and
-tsumogiris at zero; there is no server-side timeout, so enforcement is advisory.
+base character clock (`getTurnClock`, default 5 s) and `extra_seconds: 20`, the
+extra time bank for the entire hand. The client counts down the per-turn base
+clock first, then draws from the round bank second-by-second; the bank persists
+across turns in that hand and resets on the next `GameStarted`. Once both reach
+zero on the player's own turn the client auto-discards. There is no server-side
+timeout, so enforcement is advisory.
 
 ---
 

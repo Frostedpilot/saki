@@ -42,6 +42,7 @@ const {
   hairiOf,
   getWaits,
   clearTempFuritenOnDraw,
+  clearTempFuritenOnCall,
   tryRon,
   botDiscard,
   botWantsCall,
@@ -336,6 +337,7 @@ async function main() {
       hand: [],
       melds: [],
       discards: [],
+      calledDiscards: [],
       discardsCalled: 0,
       riichi: false,
       doubleRiichi: false,
@@ -760,7 +762,13 @@ async function main() {
         if (kan.chombo) return { end: true, winner: -3, winBy: { type: 'chombo', offender: seat } };
 
         const turn = seat;
-        const kt = kan.tile;
+        let kt = kan.tile;
+        if (kan.kind === 'kakan') {
+          // Resolve the physical hand copy so a chankan on the red five keeps
+          // the aka-dora token for scoring and display.
+          const actual = me.hand.find((x) => same(x, kt));
+          if (actual !== undefined) kt = actual;
+        }
         if (kan.kind === 'kakan') {
           // CHANKAN check before meld upgrade (furiten applies, multi-ron possible)
           const ckHits = await collectRon(kt, turn, { chankan: true, label: 'CHANKAN', minHan });
@@ -825,6 +833,7 @@ async function main() {
         }
         callsMade++;
         clearAllIppatsu(P);
+        clearTempFuritenOnCall(me);
         kansBy[turn]++;
         // Suukaikan is checked before the dora flip on both front-ends: an
         // aborting fourth kan must not reveal a dora for a hand that is void.
@@ -1014,9 +1023,11 @@ async function main() {
               tiles.push(P[q].hand.splice(i, 1)[0]);
             }
             tiles.push(disc);
-            me.discards.pop();
+            const called = me.discards.pop();
+            if (called !== undefined) me.calledDiscards.push(called);
             me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[q].melds.push({ tiles, open: true, type: 'kan' });
+            clearTempFuritenOnCall(P[q]);
             console.log(`  ${names[q]} DAIMINKAN ${disc}`);
             callsMade++;
             clearAllIppatsu(P);
@@ -1099,9 +1110,11 @@ async function main() {
               tiles.push(P[q].hand.splice(i, 1)[0]);
             }
             tiles.push(disc);
-            me.discards.pop();
+            const called = me.discards.pop();
+            if (called !== undefined) me.calledDiscards.push(called);
             me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[q].melds.push({ tiles, open: true, type: 'pon' });
+            clearTempFuritenOnCall(P[q]);
             console.log(`  ${names[q]} PON ${disc}`);
             callsMade++;
             clearAllIppatsu(P);
@@ -1137,9 +1150,11 @@ async function main() {
               const i = P[nx].hand.findIndex((x) => norm(x) === nn + norm(disc)[1]);
               tiles.push(P[nx].hand.splice(i, 1)[0]);
             }
-            me.discards.pop();
+            const called = me.discards.pop();
+            if (called !== undefined) me.calledDiscards.push(called);
             me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[nx].melds.push({ tiles, open: true, type: 'chi' });
+            clearTempFuritenOnCall(P[nx]);
             console.log(`  ${names[nx]} CHI ${disc} [${o}]`);
             callsMade++;
             clearAllIppatsu(P);

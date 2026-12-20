@@ -139,7 +139,7 @@ State: `scores=[25000 x4]`, `dealer=0`, `honba=0`, `riichiCarry=0`
 
 ### 3.2 Server equivalent — `server/table.js` `Table`
 
-`Table.run()` loops `playOneHand()` until `kyoku == totalRounds` (East-only 4).
+`Table.run()` loops `playOneHand()` until `kyoku == totalRounds` (full hanchan: 8 rounds, East + South).
 `playOneHand()` builds seeded `state`, registers powers, deals, then loops
 `playTurn(turn)` until `poolTotal() == 0` or a win object returns.
 `keepDealer` / `honba` / `kyoku--` replay logic mirrors `game.js` (§7), minus
@@ -249,14 +249,19 @@ suukaikan check, rinshan draw `dead[rinshanIdx++]`, rinshan tsumo check with
 - `getWaits(player, players, dead, ctxBase)`: try all 34 `KINDS` as ron tiles
   with neutral flags; collect those with `isAgari`. Shape-only so open tenpai
   works. Karaten (all copies visible) still counts as tenpai for ryukyoku.
-- `isDiscardFuriten`: any wait present (normalized) in own discards.
+- `isDiscardFuriten`: any wait present (normalized) in own discards,
+  including called tiles removed from the visible river (`calledDiscards`).
 - `tryRon`: score the discard → require yaku (`han>=minHan` or yakuman) →
   recompute waits → `tempFuriten` blocks → discard furiten blocks → else win.
 - Temp furiten is set when a human passes an available ron in
   `collectRon` (`engine/game.js`), or when any player with a valid ron claim
   responds Pass in the server call window (`Table.resolveCallWindow`). It is
-  cleared on the player's own next draw by `clearTempFuritenOnDraw`, which
-  no-ops while `riichi` or `doubleRiichi` is set.
+  cleared on the player's own next draw by `clearTempFuritenOnDraw` **or by
+  their own call (pon/chi/kan) via `clearTempFuritenOnCall`**; both no-op while
+  `riichi` or `doubleRiichi` is set (permanent riichi furiten survives).
+- Kakan chankan resolves the physical fourth tile from the hand before scoring,
+  so robbing a red five keeps the `0m/0p/0s` aka-dora token in the win and
+  displayed winning tile.
 
 ### 6.2 Ron collection
 

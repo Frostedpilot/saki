@@ -224,7 +224,7 @@ function create<Name>Hooks(seat) {
     onTurnStart(state, opts) { return { activated: false, reason: '…' }; },
     onPowerDraw(tile, state, trajectory) { return 1.0; },   // >= 0, default 1.0
     applyFieldAura(drawSeat, weights, state) { return weights; },
-    getTurnClock(state) { return 10; },
+    getTurnClock(state) { return 5; },
     onKanDeclared(state, opts) {},
     onPlayerKan(kanSeat, state) {},
     onPostDraw(tile, state) {},
@@ -244,11 +244,20 @@ module.exports = { create<Name>Hooks };
 | `getTierInfo(state)` | UI | `[{ tier, name, cost, canAfford, canActivate }]` |
 | `onTurnStart(state, opts)` | 2 — turn opens | `{ activated: false, reason: '…' }` |
 | `onPowerDraw(tile, state, trajectory)` | 2 — per tile | **number `>= 0`**, default `1.0` |
+| `onForceDraw(state)` | 2 — before the weighted sample | live tile code to force as the next draw, or `null` |
 | `applyFieldAura(drawSeat, weights, state)` | 2b — opponent weights | new weights object |
-| `getTurnClock(state)` | 2c | seconds, default `10` |
+| `enforceDoraOwnership(state)` | any — prepare newly revealed kan-dora kinds after the flip (Kuro) | ignored |
+| `prepareKanDora(nextKanIndex, state)` | 3 — before kan dora flip (Kuro no-op; allocation is post-flip) | ignored |
+| `prepareRinshanDraw(drawSeat, slotIdx, state)` | 3 — before rinshan draw (Kuro) | ignored |
+| `getTurnClock(state)` | 2c | seconds, base `5` (server caps to the 5s base; +20s round bank in `TurnTimer`) |
 | `onKanDeclared(state, opts)` | 3 — kan resolved | `{ activated, reason }` |
 | `onPlayerKan(kanSeat, state)` | any — broadcast | ignored |
+| `onAnyDiscard(tile, discardingSeat, state, opts)` | any discard — broadcast | ignored |
+| `onOpponentCall(callingSeat, kind, state)` | any call/meld — broadcast to other seats | ignored |
 | `onPostDraw(tile, state)` | after draw | ignored |
+| `onDiscard(discard, state, opts)` | after a discard | `{ flowDelta?, event? }` |
+| `tryActivate(state, opts)` | manual `UsePower` | `{ ok, reason?, event? }` |
+| `canActivate(state)` | HUD / activation availability | boolean |
 | `onSettlement(result, state)` | 4 — hand over | ignored |
 
 > **Where these fire.** `onPreDeal` and `onWallSetup` are dispatched by `core.setupDeadWall`
@@ -260,6 +269,10 @@ module.exports = { create<Name>Hooks };
 Declare `meta: { type: 'normal' }` for a **normal-type** passive: the FlowManager pins
 the seat at 0, all gauge ops become no-ops, and the client renders a `PASSIVE` pill
 instead of a meter. Do not fake a normal power as a flow power with zero costs.
+For a seeded Gaussian Phase 0 opening shape (normal Yuuki), request
+`state.dealShape[seat] = { mode: 'gaussian', tiers, attempts }`; core rolls the
+normal, builds the exact-shanten hand, and writes `roll` / `targetShanten` /
+`tenhou` / `closeness` back onto the same object.
 
 ### Step 3 — register it on the server
 

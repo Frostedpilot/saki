@@ -17,11 +17,25 @@ import {
   TileDrawnEvent,
 } from '../net/protocol-types';
 import { areTilesEqual, getKuikaeBannedIndices, sortTiles, tileToFace } from '../tiles/tile-utils';
+import {
+  getPowerCharacterName,
+  getPowerGuideEntry,
+  getPowerKindLabel,
+  getPowerShortName,
+  humanizePowerEventType,
+} from '../components/powers-guide';
 
 export function applyGameEvent(store: GameStore, ev: any): void {
   if ('GameStarted' in ev) {
     const gs: GameStartedEvent = ev.GameStarted;
+    // Only the first hand of a match starts a fresh log; later hands in the
+    // same hanchan keep the running history (and its true total count).
+    const firstHandOfMatch = store.screen !== 'game';
     store.screen = 'game';
+    if (firstHandOfMatch) store.resetLogs();
+    store.showPowersGuide = false;
+    store.leaveConfirmOpen = false;
+    store.cutin = null;
     store.yourSeatWind = gs.seat_wind;
     store.roundWind = gs.round_wind;
     store.roundNumber = gs.round_number;
@@ -45,6 +59,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     store.lastDiscard = null;
     store.resetTurnActions();
     store.resetCalls();
+    store.resetRoundTurnBank();
     store.addLog(
       'turn',
       `Round ${gs.round_wind} ${gs.round_number} (Honba ${gs.honba}) started. Dealer: ${store.getSeatName(store.dealerSeat)}. Dora indicator: [${tileToFace(gs.dora_indicators[0])}].`
@@ -388,9 +403,13 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     const delta = (store.scores[store.yourSeat] || 0) - (prevScore || 0);
 
     const winnerName = isYouWinner ? 'You' : store.seats[winnerSeat]?.name || `CPU ${winnerSeat}`;
-    const title = isYouWinner
-      ? `Agari! You Won (+${rw.score_points} pts)`
-      : `${winnerName} Won (${!isTsumo && loserSeat !== null ? `Ron from ${loserSeat === store.yourSeat ? 'You' : store.seats[loserSeat]?.name || `CPU ${loserSeat}`}` : 'Tsumo'})`;
+    const loserName =
+      loserSeat === null
+        ? ''
+        : loserSeat === store.yourSeat
+          ? 'you'
+          : store.seats[loserSeat]?.name || `CPU ${loserSeat}`;
+    const title = isYouWinner ? 'Agari! You won' : `${winnerName} won by ${isTsumo ? 'tsumo' : `ron off ${loserName}`}`;
 
     // Server sends player_hands indexed by absolute seat 0..3.
     const handInfo = Array.isArray((rw as any).player_hands) ? (rw as any).player_hands[winnerSeat] : undefined;
@@ -429,6 +448,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     };
     store.resetCalls();
     store.resetTurnActions();
+    store.leaveConfirmOpen = false;
 
     const yakuNames = (store.roundEndModal.yakuList || []).map((y) => `${y.name} (${y.han} han)`).join(', ');
     store.addLog(
@@ -452,15 +472,19 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     const youTenpai = tenpaiSeats.includes(store.yourSeat);
 
     store.roundEndModal = {
-      title: `Draw: ${rd.reason} (${youTenpai ? 'You were Tenpai' : 'You were Noten'})`,
+      title: `Draw — ${rd.reason}`,
       delta,
       scores: rd.scores,
     };
     store.resetCalls();
     store.resetTurnActions();
+    store.leaveConfirmOpen = false;
 
     const tenpaiNames = tenpaiSeats.map((s: number) => store.getSeatName(s)).join(', ');
-    store.addLog('turn', `Round ended in ${rd.reason} Draw (Ryuukyoku). Tenpai: [${tenpaiNames || 'None'}]`);
+    store.addLog(
+      'turn',
+      `Round ended in ${rd.reason} Draw (Ryuukyoku). Tenpai: [${tenpaiNames || 'None'}]. You were ${youTenpai ? 'tenpai' : 'noten'}.`
+    );
 
     store.notify();
     return;
@@ -479,6 +503,9 @@ export function applyGameEvent(store: GameStore, ev: any): void {
       if (spi.available_tiers !== undefined) store.powers[spi.seat].availableTiers = spi.available_tiers;
       store.powers[spi.seat].threat = !!spi.threat;
       store.powers[spi.seat].status = spi.status || '';
+      if (spi.activation_available !== undefined) {
+        store.powers[spi.seat].activationAvailable = !!spi.activation_available;
+      }
     }
     store.notify();
     return;
@@ -487,15 +514,18 @@ export function applyGameEvent(store: GameStore, ev: any): void {
   if ('PowerActivated' in ev) {
     const pa: PowerActivatedEvent = ev.PowerActivated;
     const seat = store.playerToSeat(pa.player);
-    const charName = store.powerSeats[seat] || pa.power;
+    const key = store.powers[seat]?.power || store.powerSeats[seat] || pa.power;
+    const charName = getPowerCharacterName(key);
+    const powerName = getPowerShortName(key);
+    const kind = getPowerKindLabel(key);
+    const eventName = humanizePowerEventType(pa.event_type || getPowerGuideEntry(key)?.powerName || pa.power);
+    const tier = Number(pa.tier) || 0;
+    const tierLabel = tier > 0 ? `Tier ${tier}` : 'Passive';
     if (store.powers[seat]) {
       store.powers[seat].active = true;
     }
-    store.showCutin(`⚡ ${charName.toUpperCase()} AWAKENED!`, `${charName.toUpperCase()} activated superpower!`);
-    store.addLog(
-      'power',
-      `⚡ ${store.getSeatName(seat)} (${charName.toUpperCase()}) activated ${pa.event_type} (Tier ${pa.tier})!`
-    );
+    store.showCutin(`⚡ ${eventName}`, `${charName} · ${powerName} · ${tierLabel}`);
+    store.addLog('power', `⚡ ${charName} (${kind}) activated ${eventName} — ${tierLabel}.`);
     store.notify();
     return;
   }

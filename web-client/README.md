@@ -7,6 +7,7 @@ A modern, fast, hot-reloading web client for Saki Superpower Riichi Mahjong, bui
 - **FluffyStuff Vector SVG Tiles**: Crisp vector tiles at any zoom level, complete with red fives and classic tile backs.
 - **Saki Character Cards**: 63 official high-resolution character cards from the anime/manga (`public/images/sakicardsv13.png`, a **23 MB** sprite sheet).
 - **Hover Zoom Preview**: Hover over any card on the table or in the lobby to inspect full character artwork, ability descriptions, and trigger conditions.
+- **Powers Guide Page**: A “How All Powers Work” button on the lobby front page opens a scrollable roster reference covering all 12 implemented powers — Flow vs Normal rules, passives, tier costs/effects, counterplay and notes.
 - **Superpower Indicators & Gauges**: Live power status tracking (active state, meter fill, and glowing aura per character). Normal-type passives render a dashed `PASSIVE` pill instead of a meter.
 - **Responsive Mahjong Table**: CSS Grid 4-player board with 3-row discard ponds, sideways riichi discards, open melds (Chi/Pon/Kan), and center compass.
 - **Interactive Action Bar**: Click hand tiles to discard; contextual buttons for Chi, Pon, Kan, Riichi, Tsumo, Ron, and Pass.

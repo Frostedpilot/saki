@@ -1,21 +1,18 @@
 import { html, TemplateResult } from 'lit-html';
 import { GameStore } from '../state/store';
 import { renderSakiCard } from './saki-card';
-
-const AVAILABLE_CHARACTERS = [
-  { id: 'saki', name: 'Saki Miyanaga (Rinshan Kaihou) [Flow]' },
-  { id: 'saki-normal', name: 'Saki Miyanaga — Ridge Resonance [Normal]' },
-  { id: 'yuu', name: 'Yuu Matsumi (Hot Dams) [Normal]' },
-  { id: 'nodoka', name: 'Nodoka Haramura (Digital Mahjong)' },
-  { id: 'koromo', name: 'Koromo Amae (Haitei Raoyue / Darkness)' },
-  { id: 'yuuki', name: 'Yuuki Kataoka (East Wind Blitz / Tacos)' },
-  { id: 'hisa', name: 'Hisa Takei (Bad-Wait Chaos)' },
-  { id: 'mako', name: 'Mako Someya (Memory Vision)' },
-  { id: 'none', name: 'No Superpower (Standard Riichi)' },
-];
+import {
+  POWER_GUIDE_ENTRIES,
+  getPowerCharacterName,
+  getPowerGuideEntry,
+  getPowerKindLabel,
+  getPowerShortName,
+} from './powers-guide';
 
 export function renderLobby(store: GameStore): TemplateResult {
   const isInRoom = Boolean(store.roomCode);
+  const flowEntries = POWER_GUIDE_ENTRIES.filter((entry) => entry.type === 'flow');
+  const normalEntries = POWER_GUIDE_ENTRIES.filter((entry) => entry.type === 'normal');
 
   const handleCreateRoom = (e: Event) => {
     e.preventDefault();
@@ -28,7 +25,7 @@ export function renderLobby(store: GameStore): TemplateResult {
   const handleJoinRoom = (e: Event) => {
     e.preventDefault();
     const input = (document.getElementById('join-room-code') as HTMLInputElement)?.value;
-    if (input) store.joinRoom(input.trim().toUpperCase());
+    store.joinRoom((input || '').trim().toUpperCase());
   };
 
   const handlePowerChange = (seat: number, power: string) => {
@@ -41,9 +38,22 @@ export function renderLobby(store: GameStore): TemplateResult {
     store.setCpuLevel(e.target.value);
   };
 
+  const feedback = store.toast
+    ? html`
+        <div
+          class="lobby-feedback lobby-feedback--${store.toast.type}"
+          role=${store.toast.type === 'error' ? 'alert' : 'status'}
+          aria-live=${store.toast.type === 'error' ? 'assertive' : 'polite'}
+        >
+          <span class="lobby-feedback__icon" aria-hidden="true">${store.toast.type === 'error' ? '⚠️' : 'ℹ️'}</span>
+          <span>${store.toast.text}</span>
+        </div>
+      `
+    : '';
+
   return html`
     <div class="lobby-screen">
-      <div class="lobby-card">
+      <div class="lobby-card ${isInRoom ? 'lobby-card--room' : 'lobby-card--home'}">
         <h1 class="lobby-card__title">SAKI <span>MAHJONG</span></h1>
         <p class="lobby-card__subtitle">
           Superpower Riichi Mahjong · Connection:
@@ -52,6 +62,11 @@ export function renderLobby(store: GameStore): TemplateResult {
           </strong>
         </p>
 
+        <button class="lobby-guide-btn" type="button" @click=${() => store.openPowersGuide()}>
+          📖 How All Powers Work
+        </button>
+
+        ${feedback}
         ${
           !isInRoom
             ? html`
@@ -66,7 +81,9 @@ export function renderLobby(store: GameStore): TemplateResult {
                       aria-label="Display name"
                       value="Player"
                     />
-                    <button type="submit" class="lobby-form__btn">Create Room</button>
+                    <button type="submit" class="lobby-form__btn" ?disabled=${store.connectionStatus !== 'connected'}>
+                      Create Room
+                    </button>
                   </div>
                 </form>
 
@@ -81,23 +98,28 @@ export function renderLobby(store: GameStore): TemplateResult {
                       aria-label="Room code"
                       maxlength="6"
                     />
-                    <button type="submit" class="lobby-form__btn lobby-form__btn--secondary">Join Room</button>
+                    <button
+                      type="submit"
+                      class="lobby-form__btn lobby-form__btn--secondary"
+                      ?disabled=${store.connectionStatus !== 'connected'}
+                    >
+                      Join Room
+                    </button>
                   </div>
                 </form>
               `
             : html`
-                <div
-                  style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 12px;"
-                >
-                  <span style="font-size: 1.1rem; color: #ffd700;">Room: <strong>${store.roomCode}</strong></span>
-                  <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 0.85rem; color: #94a3b8;">Bot Difficulty:</span>
+                <div class="lobby-room-head">
+                  <div class="lobby-room-head__code">
+                    <span>Room</span>
+                    <strong>${store.roomCode}</strong>
+                  </div>
+                  <div class="lobby-room-head__difficulty">
                     <label class="lobby-form__label" for="cpu-level-select">Bot difficulty</label>
                     <select
                       id="cpu-level-select"
-                      aria-label="Bot difficulty"
+                      class="lobby-select"
                       ?disabled=${store.yourSeat !== store.hostSeat}
-                      style="background: #0f172a; color: #4ecca3; border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; padding: 2px 8px; font-weight: 600; outline: none; cursor: pointer;"
                       .value=${store.cpuLevel}
                       @change=${handleCpuLevelChange}
                     >
@@ -112,52 +134,83 @@ export function renderLobby(store: GameStore): TemplateResult {
                 <div class="roster-picker">
                   <div class="roster-picker__title">SELECT SAKI CHARACTER POWERS FOR TABLE</div>
                   <div class="roster-picker__grid">
-                    ${[0, 1, 2, 3].map(
-                      (seat) => html`
+                    ${[0, 1, 2, 3].map((seat) => {
+                      const power = store.powerSeats[seat] || 'none';
+                      const entry = getPowerGuideEntry(power);
+                      const kind = getPowerKindLabel(power);
+                      const summary =
+                        entry?.summary ||
+                        'Standard four-player riichi with no character passive, no Flow gauge, and no wall manipulation.';
+                      return html`
                         <div class="roster-picker__seat">
-                          <span class="roster-picker__seat-label" style="color: ${seat === 0 ? '#4ecca3' : '#ffd700'}">
-                            ${seat === 0 ? 'Seat 0 (You)' : `Seat ${seat} (AI Bot)`}
-                          </span>
+                          <div class="roster-picker__seat-top">
+                            <span class="roster-picker__seat-label ${seat === 0 ? 'is-you' : ''}">
+                              ${seat === 0 ? 'Seat 0 (You)' : `Seat ${seat} (AI Bot)`}
+                            </span>
+                            <span class="roster-picker__kind roster-picker__kind--${kind.toLowerCase()}">${kind}</span>
+                          </div>
 
-                          ${renderSakiCard({
-                            character: store.powerSeats[seat] || 'none',
-                            placement: 'bottom',
-                          })}
+                          <div class="roster-picker__identity">
+                            ${renderSakiCard({ character: power, placement: 'bottom', preview: true })}
+                            <div class="roster-picker__meta">
+                              <div class="roster-picker__character">${getPowerCharacterName(power)}</div>
+                              <div class="roster-picker__power">${getPowerShortName(power)}</div>
+                            </div>
+                          </div>
 
-                          <label class="lobby-form__label" for="power-select-${seat}">Seat ${seat} power</label>
+                          <label class="roster-picker__field-label" for="power-select-${seat}">
+                            Seat ${seat} power
+                          </label>
                           <select
                             id="power-select-${seat}"
-                            aria-label="Seat ${seat} power"
+                            class="lobby-select roster-picker__select"
                             ?disabled=${store.yourSeat !== store.hostSeat}
-                            .value=${store.powerSeats[seat] || 'none'}
+                            .value=${power}
                             @change=${(e: any) => handlePowerChange(seat, e.target.value)}
                           >
-                            ${AVAILABLE_CHARACTERS.map(
-                              (char) => html`
-                                <option value="${char.id}" ?selected=${(store.powerSeats[seat] || 'none') === char.id}>
-                                  ${char.name}
-                                </option>
-                              `
-                            )}
+                            <optgroup label="Flow — build Flow, arm tiers">
+                              ${flowEntries.map(
+                                (char) => html`
+                                  <option value="${char.key}" ?selected=${power === char.key}>
+                                    ${char.character} — ${getPowerShortName(char.key)}
+                                  </option>
+                                `
+                              )}
+                            </optgroup>
+                            <optgroup label="Normal — always-on passives">
+                              ${normalEntries.map(
+                                (char) => html`
+                                  <option value="${char.key}" ?selected=${power === char.key}>
+                                    ${char.character} — ${getPowerShortName(char.key)}
+                                  </option>
+                                `
+                              )}
+                            </optgroup>
+                            <optgroup label="Standard">
+                              <option value="none" ?selected=${power === 'none'}>
+                                No Superpower — Standard Riichi
+                              </option>
+                            </optgroup>
                           </select>
+
+                          <p class="roster-picker__summary">${summary}</p>
                         </div>
-                      `
-                    )}
+                      `;
+                    })}
                   </div>
                 </div>
 
-                <div style="font-size: 0.82rem; color: #94a3b8; text-align: center; margin-top: -4px;">
+                <div class="roster-picker__hint">
                   💡
-                  <em
-                    >All 3 remaining seats will be filled by AI bots with the selected powers. Hover over cards to
-                    preview abilities.</em
-                  >
+                  <em>
+                    All 3 remaining seats will be filled by AI bots with the selected powers. Hover or focus a card to
+                    preview its ability card.
+                  </em>
                 </div>
 
-                <div style="display: flex; gap: 12px; margin-top: 12px;">
+                <div class="lobby-room-actions">
                   <button
-                    class="lobby-form__btn"
-                    style="flex: 2; padding: 14px; font-size: 1.05rem;"
+                    class="lobby-form__btn lobby-room-actions__start"
                     ?disabled=${store.yourSeat !== store.hostSeat}
                     title=${store.yourSeat !== store.hostSeat ? 'Only the host can start the match' : 'Start the match'}
                     @click=${() => {
@@ -167,11 +220,7 @@ export function renderLobby(store: GameStore): TemplateResult {
                   >
                     START MATCH (FILL WITH 3 BOTS)
                   </button>
-                  <button
-                    class="lobby-form__btn lobby-form__btn--secondary"
-                    style="flex: 1;"
-                    @click=${() => store.leaveRoom()}
-                  >
+                  <button class="lobby-form__btn lobby-form__btn--secondary" @click=${() => store.leaveRoom()}>
                     Leave
                   </button>
                 </div>

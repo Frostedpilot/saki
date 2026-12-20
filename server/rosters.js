@@ -21,10 +21,14 @@ function loadRoster(key, load) {
 loadRoster('saki', () => require('../engine/powers/rosters/kiyosumi').createSakiHooks);
 loadRoster('hisa', () => require('../engine/powers/rosters/hisa').createHisaHooks);
 loadRoster('koromo', () => require('../engine/powers/rosters/koromo').createKoromoHooks);
+loadRoster('koromo-normal', () => require('../engine/powers/rosters/koromo-normal').createKoromoNormalHooks);
 loadRoster('yuuki', () => require('../engine/powers/rosters/yuuki').createYuukiHooks);
 loadRoster('mako', () => require('../engine/powers/rosters/mako').createMakoHooks);
 loadRoster('nodoka', () => require('../engine/powers/rosters/nodoka').createNodokaHooks);
 loadRoster('saki-normal', () => require('../engine/powers/rosters/saki-normal').createSakiNormalHooks);
 loadRoster('yuu', () => require('../engine/powers/rosters/achiga').createYuuHooks);
+loadRoster('kuro', () => require('../engine/powers/rosters/kuro').createKuroHooks);
+loadRoster('yuuki-normal', () => require('../engine/powers/rosters/yuuki-normal').createYuukiNormalHooks);
+loadRoster('takami', () => require('../engine/powers/rosters/takami').createTakamiHooks);
 
 module.exports = { ROSTERS, loadRoster };

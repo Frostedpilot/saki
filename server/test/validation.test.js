@@ -741,18 +741,18 @@ test('ippatsu survives the declaring discard and expires on the declarer next di
 
 // ---------------------------------------------------------------- turn clock
 
-test('turnClockFor defaults to 10s and sanitises getTurnClock', () => {
+test('turnClockFor defaults to the shared 5s per-turn clock and sanitises getTurnClock', () => {
   const t = makeTable();
-  // The stub dispatcher has no getTurnClock: the documented default applies.
-  assert.equal(t.turnClockFor(0), 10);
+  // The stub dispatcher has no getTurnClock: the shared 5s base applies.
+  assert.equal(t.turnClockFor(0), 5);
   const powers = t.ctx.state.powers;
   powers.getTurnClock = () => 6;
-  assert.equal(t.turnClockFor(0), 6);
+  assert.equal(t.turnClockFor(0), 5, 'hooks cannot lengthen past the 5s base');
   powers.getTurnClock = () => 4.9;
-  assert.equal(t.turnClockFor(0), 4, 'floors fractional seconds');
+  assert.equal(t.turnClockFor(0), 4, 'a shorter hook floors fractional seconds');
   for (const junk of [0, -3, NaN, Infinity, 'slow', null, undefined]) {
     powers.getTurnClock = () => junk;
-    assert.equal(t.turnClockFor(0), 10, `junk ${String(junk)} falls back to 10`);
+    assert.equal(t.turnClockFor(0), 5, `junk ${String(junk)} falls back to 5`);
   }
 });
 

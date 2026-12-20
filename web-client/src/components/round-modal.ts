@@ -1,20 +1,68 @@
 import { html, TemplateResult } from 'lit-html';
+import { ref } from 'lit-html/directives/ref.js';
 import { GameStore } from '../state/store';
 import { renderTile } from '../tiles/svg-tiles';
 import { renderSakiCard } from './saki-card';
 import { applyOkaUma } from '../state/standings';
+import { dialogRef, handleDialogKeydown } from './modal-a11y';
 
-function fuPointsLine(han: number | undefined, fu: number | undefined, points: number | undefined): string {
-  if (han === undefined || fu === undefined) return points !== undefined ? `${points} pts` : '';
-  // Standard ron/tsumo formula before honba/riichi adjustments, for display only.
-  // Server points are authoritative; this shows how han+fu map to score.
-  if (han >= 13) return `${points ?? 0} pts (Yakuman)`;
-  if (han >= 11) return `${points ?? 0} pts (Sanbaiman)`;
-  if (han >= 8) return `${points ?? 0} pts (Baiman)`;
-  if (han >= 6) return `${points ?? 0} pts (Haneman)`;
-  if (han >= 5 || (han === 4 && fu >= 40) || (han === 3 && fu >= 70)) return `${points ?? 0} pts (Mangan)`;
-  const base = Math.min(2000, Math.ceil((fu * Math.pow(2, han + 2)) / 100) * 100);
-  return `${han} Han ${fu} Fu → base ${base} → ${points ?? 0} pts`;
+function signed(value: number, digits = 1): string {
+  if (!Number.isFinite(value)) return '0';
+  const abs = Math.abs(value).toLocaleString('en-US', {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+  if (value > 0) return `+${abs}`;
+  if (value < 0) return `−${abs}`;
+  return digits > 0 ? `0.${'0'.repeat(digits)}` : '0';
+}
+
+function integer(value: number): string {
+  return Math.round(value).toLocaleString('en-US');
+}
+
+/** Local score delta shown at the top-right of a round-result card. */
+function deltaLabel(delta: number): string {
+  if (delta === 0) return 'No score change';
+  return `${signed(delta, 0)} pts`;
+}
+
+function pointsBreakdown(res: {
+  han?: number;
+  fu?: number;
+  points?: number;
+  honbaPoints?: number;
+  riichiSticks?: number;
+  honba?: number;
+}): TemplateResult | '' {
+  if (res.han === undefined || res.fu === undefined) return '';
+  const totalReceived = Number(res.points) || 0;
+  const sticks = Number(res.riichiSticks) || 0;
+  const sticksBonus = sticks * 1000;
+  const honbaPoints = Number(res.honbaPoints) || (Number(res.honba) || 0) * 300;
+  const handValue = Math.max(0, totalReceived - sticksBonus);
+  return html`
+    <div class="modal-card__score-breakdown">
+      <div class="modal-card__breakdown-row">
+        <span>Hand value${honbaPoints > 0 ? ' incl. honba' : ''}</span>
+        <span>${integer(handValue)} pts</span>
+      </div>
+      ${
+        sticks > 0
+          ? html`
+              <div class="modal-card__breakdown-row">
+                <span>Riichi sticks (${sticks})</span>
+                <span>+${integer(sticksBonus)} pts</span>
+              </div>
+            `
+          : ''
+      }
+      <div class="modal-card__breakdown-row modal-card__breakdown-row--total">
+        <span>Winner received</span>
+        <span>${integer(totalReceived)} pts</span>
+      </div>
+    </div>
+  `;
 }
 
 export function renderRoundModal(store: GameStore): TemplateResult {
@@ -29,38 +77,44 @@ export function renderRoundModal(store: GameStore): TemplateResult {
 
     return html`
       <div class="modal-overlay">
-        <div class="modal-card">
+        <div
+          class="modal-card modal-card--standings"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="final-standings-title"
+          tabindex="-1"
+          ${ref(dialogRef('game-over'))}
+          @keydown=${(e: KeyboardEvent) => handleDialogKeydown(e, e.currentTarget as HTMLElement)}
+        >
           <div class="modal-card__header">
-            <span class="modal-card__title">GAME OVER</span>
-            <span class="modal-card__score-delta" style="color: #ffd700;">Final Standings</span>
+            <span class="modal-card__title" id="final-standings-title">GAME OVER</span>
+            <span class="modal-card__score-delta modal-card__score-delta--gold">Final Standings</span>
           </div>
 
-          <div style="display: flex; flex-direction: column; gap: 8px; margin: 8px 0;">
-            ${ranking.map(
-              (p, idx) => html`
-                <div
-                  style="display: flex; align-items: center; justify-content: space-between; background: rgba(0,0,0,0.3); padding: 8px 12px; border-radius: 6px; border-left: 4px solid ${idx === 0 ? '#ffd700' : idx === 1 ? '#cbd5e1' : idx === 2 ? '#cd7f32' : 'transparent'};"
-                >
-                  <div style="display: flex; align-items: center; gap: 10px;">
-                    <strong style="font-size: 1.1rem; color: #ffd700; width: 24px;">#${p.place}</strong>
+          <div class="final-standings" role="list">
+            ${ranking.map((p, idx) => {
+              const base = (p.score - 30000) / 1000;
+              const medal = idx === 0 ? 'gold' : idx === 1 ? 'silver' : idx === 2 ? 'bronze' : 'none';
+              return html`
+                <div class="final-standings__row final-standings__row--${medal}" role="listitem">
+                  <div class="final-standings__identity">
+                    <strong class="final-standings__place">#${p.place}</strong>
                     ${renderSakiCard({ character: p.character, placement: 'bottom' })}
-                    <span style="font-weight: 600; color: #f1f5f9;">${p.name}</span>
+                    <span class="final-standings__name">${p.name}</span>
                   </div>
-                  <span
-                    style="font-family: 'JetBrains Mono', monospace; font-size: 1.1rem; font-weight: 700; color: #4ecca3;"
-                    title="raw ${p.score} + uma ${p.uma} + oka ${p.oka}"
-                  >
-                    ${p.total > 0 ? '+' : ''}${Number.isInteger(p.total) ? p.total : p.total.toFixed(1)}
-                    <span style="font-size: 0.75rem; color: #94a3b8; font-weight: 400;">
-                      (${p.score} ${p.uma + p.oka >= 0 ? '+' : ''}${p.uma + p.oka})
+                  <div class="final-standings__score">
+                    <span class="final-standings__total">${signed(p.total, 1)}</span>
+                    <span class="final-standings__breakdown">
+                      raw ${integer(p.score)} · base ${signed(base, 1)} · uma ${signed(p.uma, 1)} · oka
+                      ${signed(p.oka, 1)}
                     </span>
-                  </span>
+                  </div>
                 </div>
-              `
-            )}
+              `;
+            })}
           </div>
 
-          <button class="modal-card__btn" @click=${() => store.returnToLobby()}>Return to Lobby</button>
+          <button class="modal-card__btn" data-autofocus @click=${() => store.returnToLobby()}>Return to Lobby</button>
         </div>
       </div>
     `;
@@ -69,17 +123,28 @@ export function renderRoundModal(store: GameStore): TemplateResult {
   const res = store.roundEndModal;
   if (!res) return html``;
 
-  const deltaStr = res.delta > 0 ? `+${res.delta}` : `${res.delta}`;
-  const extras: string[] = [];
-  if (res.honba && res.honba > 0) extras.push(`Honba +${res.honbaPoints ?? res.honba * 300}`);
-  if (res.riichiSticks && res.riichiSticks > 0) extras.push(`Riichi sticks +${res.riichiSticks * 1000}`);
+  const delta = Number(res.delta) || 0;
+  const deltaClass =
+    delta > 0
+      ? 'modal-card__score-delta--positive'
+      : delta < 0
+        ? 'modal-card__score-delta--negative'
+        : 'modal-card__score-delta--neutral';
 
   return html`
     <div class="modal-overlay">
-      <div class="modal-card modal-card--agari">
+      <div
+        class="modal-card modal-card--agari"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="round-result-title"
+        tabindex="-1"
+        ${ref(dialogRef('round-end'))}
+        @keydown=${(e: KeyboardEvent) => handleDialogKeydown(e, e.currentTarget as HTMLElement)}
+      >
         <div class="modal-card__header">
-          <span class="modal-card__title">${res.title}</span>
-          <span class="modal-card__score-delta">${deltaStr} pts</span>
+          <span class="modal-card__title" id="round-result-title">${res.title}</span>
+          <span class="modal-card__score-delta ${deltaClass}">${deltaLabel(delta)}</span>
         </div>
 
         ${
@@ -134,9 +199,9 @@ export function renderRoundModal(store: GameStore): TemplateResult {
               `
             : res.winningTile
               ? html`
-                  <div style="display: flex; gap: 3px; margin: 8px 0; justify-content: center; align-items: center;">
-                    <span style="font-size: 0.85rem; color: #94a3b8; margin-right: 6px;">Agari Tile:</span>
-                    ${renderTile(res.winningTile, { show: 'face' })}
+                  <div class="modal-card__winning-tile">
+                    <span>Winning tile</span>
+                    ${renderTile(res.winningTile, { show: 'face', highlight: true })}
                   </div>
                 `
               : ''
@@ -158,17 +223,10 @@ export function renderRoundModal(store: GameStore): TemplateResult {
                       ? html`
                           <div class="modal-card__yaku-total">
                             <div class="modal-card__yaku-total-row">
-                              <span>Total:</span>
-                              <span>${res.han} Han ${res.fu} Fu</span>
+                              <span>Total</span>
+                              <span>${res.han} Han · ${res.fu} Fu</span>
                             </div>
-                            <div class="modal-card__yaku-fu-line">${fuPointsLine(res.han, res.fu, res.points)}</div>
-                            ${
-                              extras.length > 0
-                                ? html`<div class="modal-card__yaku-extras">
-                                    incl. ${extras.join(' · ')} → ${res.points || 0} pts
-                                  </div>`
-                                : html`<div class="modal-card__yaku-extras">${res.points || 0} pts</div>`
-                            }
+                            ${pointsBreakdown(res)}
                           </div>
                         `
                       : ''
@@ -178,7 +236,7 @@ export function renderRoundModal(store: GameStore): TemplateResult {
             : ''
         }
 
-        <button class="modal-card__btn" @click=${() => store.readyNextRound()}>Next Round</button>
+        <button class="modal-card__btn" data-autofocus @click=${() => store.readyNextRound()}>Next Round</button>
       </div>
     </div>
   `;

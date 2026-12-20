@@ -318,6 +318,55 @@ test('a chi emits PlayerCalled then HandUpdated with the called tile at the edge
   assert.equal(t.afterCall[0].banned.length > 0, true, 'chi passes a kuikae ban to the discard');
 });
 
+test('an own open call clears temporary furiten and records the called discard for furiten', async () => {
+  const t = makeTable();
+  const caller = t.ctx.players[0];
+  const from = t.ctx.players[3];
+  caller.tempFuriten = true;
+  caller.hand = ['3m', '3m', ...HAND_NO_3M.slice(0, 11)];
+  from.discards = ['9p', '3m'];
+
+  await t.doOpenCall(0, 3, '3m', 'pon');
+
+  assert.equal(caller.tempFuriten, false, 'own pon clears temporary furiten');
+  assert.deepEqual(from.calledDiscards, ['3m'], 'called tile remains in discard furiten history');
+  assert.deepEqual(from.discards, ['9p'], 'called tile still leaves the visible river');
+});
+
+test('a chi clears temporary furiten too', async () => {
+  const t = makeTable();
+  const caller = t.ctx.players[0];
+  const from = t.ctx.players[3];
+  caller.tempFuriten = true;
+  caller.hand = ['2m', '4m', ...HAND_NO_3M.slice(0, 11)];
+  from.discards = ['3m'];
+
+  await t.doOpenChi(0, 3, '3m', ['2m', '4m']);
+
+  assert.equal(caller.tempFuriten, false);
+  assert.deepEqual(from.calledDiscards, ['3m']);
+});
+
+test('kakan chankan on the red five preserves the physical 0p tile', async () => {
+  const t = makeTable();
+  const me = t.ctx.players[0];
+  me.isCpu = true;
+  me.hand = ['0p', '1m', '2m', '3m', '4m', '6m', '7m', '8m', '9m', '1s', '2s'];
+  me.melds = [ponMeld('5p')];
+  const victim = t.ctx.players[1];
+  victim.isCpu = true;
+  victim.hand = ['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m', '9m', '1s', '2s', '3s', '5p'];
+  for (const s of [2, 3]) t.ctx.players[s].isCpu = true;
+
+  const out = await t.doOwnKan(0, me, { kind: 'kakan', tile: '5p' });
+
+  assert.equal(out.end, true);
+  assert.equal(out.winBy.type, 'ron');
+  assert.equal(out.winBy.hits[0].seat, 1);
+  assert.equal(out.winBy.tile, '0p', 'chankan uses the actual red-five copy from hand');
+  assert.equal(me.melds[0].type, 'pon', 'the robbed kan is not applied');
+});
+
 test('an invalid chi leaves the hand, melds and river untouched', async () => {
   const t = makeTable();
   const caller = t.ctx.players[0];

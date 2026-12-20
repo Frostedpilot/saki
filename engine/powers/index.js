@@ -58,6 +58,75 @@ class PowerDispatcher {
     }
   }
 
+  // Field-wide notification for every committed call/meld (chi, pon, daiminkan,
+  // ankan, kakan). Feeds `onOpponentCall(callingSeat, kind, state)` on every
+  // OTHER seat's hooks so powers can react to opponents calling.
+  broadcastCall(callingSeat, kind, state) {
+    if (typeof callingSeat !== 'number') return;
+    for (const [seat, h] of this.registry) {
+      if (seat === callingSeat) continue;
+      if (typeof h.onOpponentCall === 'function') {
+        try {
+          h.onOpponentCall(callingSeat, kind, state);
+        } catch (e) {
+          warnHook('onOpponentCall', seat, e);
+        }
+      }
+    }
+  }
+
+  // Dora ownership / distribution field sweep (Kuro's Dragon Road): lets a
+  // normal passive sanitize opponent hands/reservations, seal overflow dora
+  // into the dead wall, choose safe kan-dora indicators and protect rinshan.
+  enforceDoraOwnership(state) {
+    for (const [seat, h] of this.registry) {
+      if (typeof h.enforceDoraOwnership !== 'function') continue;
+      try {
+        h.enforceDoraOwnership(state);
+      } catch (e) {
+        warnHook('enforceDoraOwnership', seat, e);
+      }
+    }
+  }
+
+  prepareKanDora(nextKanIndex, state) {
+    for (const [seat, h] of this.registry) {
+      if (typeof h.prepareKanDora !== 'function') continue;
+      try {
+        h.prepareKanDora(nextKanIndex, state);
+      } catch (e) {
+        warnHook('prepareKanDora', seat, e);
+      }
+    }
+  }
+
+  prepareRinshanDraw(drawSeat, slotIdx, state) {
+    for (const [seat, h] of this.registry) {
+      if (typeof h.prepareRinshanDraw !== 'function') continue;
+      try {
+        h.prepareRinshanDraw(drawSeat, slotIdx, state);
+      } catch (e) {
+        warnHook('prepareRinshanDraw', seat, e);
+      }
+    }
+  }
+
+  // Field-wide notification for every committed discard. Feeds the
+  // `onAnyDiscard(tile, discardingSeat, state, opts)` hook so cross-seat
+  // observers (Takami's Harvest granary) see all four seats' first discards.
+  broadcastDiscard(discardingSeat, tile, state, opts) {
+    if (typeof discardingSeat !== 'number' || typeof tile !== 'string') return;
+    for (const [seat, h] of this.registry) {
+      if (typeof h.onAnyDiscard === 'function') {
+        try {
+          h.onAnyDiscard(tile, discardingSeat, state, opts || {});
+        } catch (e) {
+          warnHook('onAnyDiscard', seat, e);
+        }
+      }
+    }
+  }
+
   // Phase 0
   onPreDeal(seat, ctx) {
     const h = this.hooksFor(seat);
@@ -118,6 +187,22 @@ class PowerDispatcher {
     }
     return { activated: false, reason: 'no-hook' };
   }
+  // Phase 2: hard draw override. A hook may return a live tile code to force
+  // as this seat's next draw (Kuro's dora fence); core validates the tile
+  // against the pool and owns the decrement.
+  takeForcedDraw(seat, state) {
+    const h = this.hooksFor(seat);
+    if (h && typeof h.onForceDraw === 'function') {
+      try {
+        const tile = h.onForceDraw(state);
+        if (typeof tile === 'string' && tile) return tile;
+      } catch (e) {
+        warnHook('onForceDraw', seat, e);
+      }
+    }
+    return null;
+  }
+
   // Phase 2: per-tile weight. Must return >= 0. Default 1.0.
   drawWeight(seat, tile, state, trajectory) {
     const h = this.hooksFor(seat);
@@ -132,6 +217,7 @@ class PowerDispatcher {
     return 1.0;
   }
   computeDrawWeights(seat, state, trajectory) {
+    this.enforceDoraOwnership(state);
     const weights = {};
     const pool = state.pool;
     const kinds = pool ? Object.keys(pool.counts) : [];

@@ -3,206 +3,297 @@
 .power-badge {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  background: rgba(14, 20, 32, 0.9);
-  border: 1px solid rgba(255, 215, 0, 0.35);
-  padding: 4px 8px;
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  backdrop-filter: blur(4px);
+  gap: 5px;
+  background: rgba(12, 20, 32, 0.94);
+  border: 1.5px solid rgba(255, 215, 0, 0.38);
+  padding: 8px 10px;
+  border-radius: 9px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
   color: #e2e8f0;
-  width: 98px;
+  width: 204px;
   box-sizing: border-box;
+  font-size: 0.8rem;
+  line-height: 1.25;
+  text-align: left;
 
   &__header {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: 6px;
     width: 100%;
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 700;
   }
 
   &__icon {
-    font-size: 0.72rem;
+    flex: 0 0 auto;
+    font-size: 0.88rem;
     color: #ffd700;
   }
 
   &__name {
+    flex: 1 1 auto;
+    min-width: 0;
     font-weight: 700;
-    text-transform: capitalize;
-    color: #f1f5f9;
+    color: #f8fafc;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    max-width: 64px;
-    font-size: 0.68rem;
+    font-size: 0.82rem;
   }
 
   &__pct {
+    flex: 0 0 auto;
     font-family: 'JetBrains Mono', monospace;
-    font-size: 0.68rem;
-    font-weight: 800;
-    color: #4ecca3;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #5eead4;
+    white-space: nowrap;
+  }
+
+  &__sub {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    width: 100%;
+  }
+
+  &__power-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    font-size: 0.76rem;
+    font-weight: 600;
+    line-height: 1.25;
+    color: #dbeafe;
+    overflow-wrap: anywhere;
+  }
+
+  &__kind {
+    flex: 0 0 auto;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #94a3b8;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 999px;
+    padding: 1px 6px;
+    line-height: 1.25;
   }
 
   &__meter {
     width: 100%;
-    height: 5px;
+    height: 7px;
     background: rgba(255, 255, 255, 0.15);
-    border-radius: 3px;
+    border-radius: 4px;
     overflow: hidden;
 
     &-fill {
       height: 100%;
-      background: linear-gradient(90deg, #4ecca3, #ffd700);
-      border-radius: 3px;
-      transition: width 0.3s ease;
-      box-shadow: 0 0 6px rgba(78, 204, 163, 0.8);
+      background: linear-gradient(90deg, #2dd4bf, #facc15);
+      border-radius: 4px;
+      transition: width 0.25s ease;
     }
   }
 
+  /* Active powers keep a readable pink accent without an endless pulse. */
   &--active {
-    border-color: #ff69b4;
+    border-color: #f472b6;
     box-shadow:
-      0 0 10px rgba(255, 105, 180, 0.6),
-      inset 0 0 6px rgba(255, 105, 180, 0.3);
-    animation: pulseAura 1.8s infinite alternate;
+      0 0 0 1px rgba(244, 114, 182, 0.35),
+      0 4px 14px rgba(0, 0, 0, 0.45);
 
     .power-badge__icon {
-      color: #ff69b4;
-    }
-
-    .power-badge__pct {
-      color: #ff69b4;
-      text-shadow: 0 0 6px rgba(255, 105, 180, 0.8);
+      color: #f9a8d4;
     }
 
     .power-badge__meter-fill {
-      background: linear-gradient(90deg, #ffd700, #ff69b4);
-      box-shadow: 0 0 8px rgba(255, 105, 180, 0.9);
+      background: linear-gradient(90deg, #facc15, #f472b6);
     }
   }
 
   /* Normal-type powers: always-on passive pill, no meter, no tiers. */
   &--passive {
     border: 1px dashed rgba(255, 255, 255, 0.35);
-    background: rgba(14, 20, 32, 0.75);
+    background: rgba(12, 20, 32, 0.88);
 
     .power-badge__pct {
       color: #ffd700;
-      font-size: 0.6rem;
+      font-size: 0.7rem;
       letter-spacing: 0.05em;
     }
   }
 
   &--saki {
-    border-color: rgba(255, 140, 180, 0.7);
+    border-color: rgba(244, 114, 182, 0.7);
   }
 
   &--nodoka {
-    border-color: rgba(66, 153, 225, 0.7);
+    border-color: rgba(96, 165, 250, 0.7);
   }
 
   &--koromo {
-    border-color: rgba(236, 201, 75, 0.7);
+    border-color: rgba(250, 204, 21, 0.7);
   }
 
   &--yuuki {
-    border-color: rgba(237, 137, 54, 0.7);
+    border-color: rgba(251, 146, 60, 0.7);
   }
 
   &--hisa {
-    border-color: rgba(159, 122, 234, 0.7);
+    border-color: rgba(192, 132, 252, 0.7);
   }
 
   &--mako {
-    border-color: rgba(72, 187, 120, 0.7);
+    border-color: rgba(74, 222, 128, 0.7);
   }
 
   &--saki-normal {
-    border-color: rgba(255, 140, 180, 0.7);
+    border-color: rgba(244, 114, 182, 0.7);
+  }
+
+  &--koromo-normal {
+    border-color: rgba(250, 204, 21, 0.7);
+  }
+
+  &--yuuki-normal {
+    border-color: rgba(251, 146, 60, 0.7);
   }
 
   &--yuu {
-    border-color: rgba(250, 112, 60, 0.7);
+    border-color: rgba(251, 113, 133, 0.7);
+  }
+
+  &--kuro {
+    border-color: rgba(167, 139, 250, 0.7);
+  }
+
+  &--takami {
+    border-color: rgba(251, 191, 36, 0.7);
   }
 
   &--is-you {
-    width: 124px;
+    width: 240px;
+  }
+
+  &__status {
+    font-size: 0.74rem;
+    line-height: 1.3;
+    color: #e2e8f0;
+    overflow-wrap: anywhere;
   }
 
   &__advice {
-    font-size: 0.56rem;
-    font-family: 'JetBrains Mono', monospace;
-    color: #38bdf8;
-    background: rgba(56, 189, 248, 0.12);
-    border: 1px solid rgba(56, 189, 248, 0.3);
-    border-radius: 3px;
-    padding: 2px 4px;
-    margin-top: 2px;
-    white-space: nowrap;
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: #bae6fd;
+    background: rgba(56, 189, 248, 0.1);
+    border: 1px solid rgba(56, 189, 248, 0.25);
+    border-radius: 5px;
+    padding: 5px 7px;
+    text-align: left;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
-    line-height: 1.2;
-    text-align: center;
+  }
+
+  &__tier-caption {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #cbd5e1;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  &__tier-caption-hint {
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #94a3b8;
   }
 
   &__tiers {
     display: flex;
     flex-wrap: wrap;
-    gap: 2px;
-    margin-top: 4px;
+    gap: 4px;
     width: 100%;
   }
 
   &__tier-btn {
     flex: 1 1 calc(50% - 2px);
-    padding: 2px 2px;
-    font-size: 0.58rem;
+    min-height: 46px;
+    padding: 5px 7px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
     font-family: inherit;
-    font-weight: 700;
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.08);
-    color: #94a3b8;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.06);
+    color: #cbd5e1;
     cursor: pointer;
-    text-align: center;
-    transition: all 0.15s ease;
-    white-space: nowrap;
+    text-align: left;
+    line-height: 1.2;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
 
     &:hover:not(:disabled) {
-      background: rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.35);
       color: #f8fafc;
-      border-color: rgba(255, 255, 255, 0.4);
     }
 
     &.can-afford {
-      color: #38bdf8;
-      border-color: rgba(56, 189, 248, 0.4);
+      color: #e0f2fe;
+      border-color: rgba(56, 189, 248, 0.5);
+      background: rgba(56, 189, 248, 0.08);
     }
 
     &.is-armed {
-      background: linear-gradient(135deg, #0284c7, #06b6d4);
+      background: linear-gradient(135deg, #0369a1, #0891b2);
       color: #ffffff;
-      border-color: #38bdf8;
-      box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+      border-color: #7dd3fc;
+      box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.55);
     }
 
     &:disabled {
-      opacity: 0.35;
+      opacity: 0.45;
       cursor: not-allowed;
     }
   }
 
+  &__tier-id {
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+
+  &__tier-title {
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
   &__tier-conserve {
     width: 100%;
-    margin-top: 2px;
-    padding: 2px 4px;
-    font-size: 0.55rem;
-    font-weight: 600;
+    min-height: 30px;
+    padding: 4px 8px;
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 700;
     border: 1px dashed rgba(255, 255, 255, 0.25);
-    border-radius: 3px;
+    border-radius: 6px;
     background: transparent;
     color: #94a3b8;
     cursor: pointer;
@@ -210,47 +301,98 @@
 
     &:hover {
       background: rgba(255, 255, 255, 0.08);
-      color: #cbd5e1;
+      color: #e2e8f0;
     }
 
     &.is-armed {
       border-color: #4ade80;
-      color: #4ade80;
+      color: #86efac;
       background: rgba(74, 222, 128, 0.12);
     }
   }
-}
 
-@keyframes pulseAura {
-  0% {
-    box-shadow: 0 0 8px rgba(255, 105, 180, 0.4);
+  &__tier-effect {
+    font-size: 0.74rem;
+    line-height: 1.4;
+    color: #cbd5e1;
+    background: rgba(2, 6, 23, 0.55);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 5px;
+    padding: 6px 8px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+
+    strong {
+      color: #7dd3fc;
+    }
   }
-  100% {
-    box-shadow:
-      0 0 18px rgba(255, 105, 180, 0.85),
-      inset 0 0 10px rgba(255, 105, 180, 0.5);
+
+  &__activation {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 100%;
+    margin-top: 2px;
+  }
+
+  &__activation-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+
+    span {
+      font-size: 0.7rem;
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+
+    select {
+      width: 100%;
+      min-height: 32px;
+      box-sizing: border-box;
+      font-family: inherit;
+      font-size: 0.78rem;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+  }
+
+  &__activation-btn {
+    width: 100%;
+    min-height: 34px;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 5px 8px;
+    border-radius: 5px;
+    border: 1px solid rgba(255, 215, 0, 0.55);
+    background: rgba(255, 215, 0, 0.12);
+    color: #ffe066;
+    cursor: pointer;
+
+    &:hover {
+      background: rgba(255, 215, 0, 0.22);
+    }
   }
 }
 
 /* Hisa T1: phantom Riichi aura (no real Riichi declaration). */
 .power-badge--threat {
   border-color: rgba(168, 85, 247, 0.9);
-  box-shadow: 0 0 14px rgba(168, 85, 247, 0.75);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 
 .power-badge__threat {
-  font-size: 0.55rem;
+  flex: 0 0 auto;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.05em;
-  color: #c084fc;
-}
-
-.power-badge__status {
-  font-size: 0.55rem;
-  line-height: 1.2;
-  color: #94a3b8;
-  letter-spacing: 0.02em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: #d8b4fe;
 }

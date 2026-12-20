@@ -37,13 +37,17 @@ When two documents disagree, resolve it in this order:
 
 | Doc | Authority | Notes |
 | --- | --- | --- |
-| [`characters/README.md`](characters/README.md) | index | Spec template. Lists 6 of the 8 shipped powers — `saki-normal` and `yuu` (Achiga) have no spec. |
+| [`characters/README.md`](characters/README.md) | index | Spec template. Lists 10 of the 12 shipped powers — `saki-normal` and `yuu` (Achiga) have no spec. |
 | [`characters/01_saki_miyanaga.md`](characters/01_saki_miyanaga.md) | canonical | Saki Miyanaga — matches `rosters/kiyosumi.js` |
 | [`characters/02_nodoka_haramura.md`](characters/02_nodoka_haramura.md) | canonical | Nodoka Haramura — matches `rosters/nodoka.js` |
 | [`characters/03_yuuki_kataoka.md`](characters/03_yuuki_kataoka.md) | canonical | Yuuki Kataoka — matches `rosters/yuuki.js` |
 | [`characters/04_mako_someya.md`](characters/04_mako_someya.md) | canonical | Mako Someya — matches `rosters/mako.js` |
 | [`characters/05_hisa_takei.md`](characters/05_hisa_takei.md) | canonical | Hisa Takei — matches `rosters/hisa.js` |
 | [`characters/06_koromo_amae.md`](characters/06_koromo_amae.md) | canonical | Koromo Amae — matches `rosters/koromo.js` |
+| [`characters/07_kuro_matsumi.md`](characters/07_kuro_matsumi.md) | canonical | Kuro Matsumi — matches `rosters/kuro.js` |
+| [`characters/08_yuuki_kataoka_normal.md`](characters/08_yuuki_kataoka_normal.md) | canonical | Yuuki Kataoka (normal-type First Dealer) — matches `rosters/yuuki-normal.js` |
+| [`characters/09_takami_shibuya.md`](characters/09_takami_shibuya.md) | canonical | Takami Shibuya — matches `rosters/takami.js` |
+| [`characters/10_koromo_amae_normal.md`](characters/10_koromo_amae_normal.md) | canonical | Koromo Amae (normal-type Lunar Clock) — matches `rosters/koromo-normal.js` |
 
 **Undocumented implementations.** Two shipped powers have no spec at all:
 
@@ -56,7 +60,7 @@ When two documents disagree, resolve it in this order:
 
 | Doc | Notes |
 | --- | --- |
-| [`abilities.md`](abilities.md) | All ~28 documented characters — 8 implemented, ~20 design intent. Numbers now reconciled with the specs. |
+| [`abilities.md`](abilities.md) | All ~28 documented characters — 12 implemented, ~18 design intent. Numbers now reconciled with the specs. |
 | [`saki-characters.md`](saki-characters.md) | Franchise lore and full cast. Not an implementation doc. |
 | [`reference-riichi-advanced.md`](reference-riichi-advanced.md) | Notes on the upstream Elixir/Rust/Z3 engine. **All ~60 cited paths live under `reference/`, which is gitignored and absent from a fresh clone.** |
 
@@ -97,9 +101,9 @@ The table is kept as a record of what changed. If you find a discrepancy between
 | Hisa — T4 | wall <20, 1000-pt cap, 2 furiten rotations, Haitei 90% | **wall <25, 50% mitigation, 4 s timer, Haitei 85%** (`05`, `hisa.js`) |
 | Mako — flow ramp | +15%/turn from T7 | **+2.5% at T7, +0.5%/turn** (`04`) |
 | Mako — Spectacle Removal | −15% def / +30% read | **−10% def / +35% read** (`04`) |
-| Yuu Matsumi | "Thermal Affinity" | **"Hot Dams"** (Manzu + Chun), `MANZU_CHUN_BIAS = 1.35` (`achiga.js`) |
+| Yuu Matsumi | "Thermal Affinity" | **"Hot Dams"** (Manzu + Chun), `MANZU_CHUN_BIAS = 2.0` (`achiga.js`) |
 
-`abilities.md` also documents ~28 characters against 8 roster modules. It now carries a
+`abilities.md` also documents ~28 characters against 12 roster modules. It now carries a
 banner separating the two, and unimplemented entries with missing values are marked
 `[unspecified]` rather than left as broken sentences.
 
