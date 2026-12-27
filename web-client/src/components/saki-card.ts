@@ -16,12 +16,15 @@ const CHAR_ALIAS: Record<string, string> = {
   koromo: 'amae-koromo',
   'koromo-normal': 'amae-koromo',
   yuuki: 'kataoka-yuuki',
+  'yuuki-normal': 'kataoka-yuuki',
   hisa: 'takei-hisa',
   mako: 'someya-mako',
   yuu: 'matsumi-yuu',
   teru: 'miyanaga-teru',
   toki: 'onjouji-toki',
   kuro: 'matsumi-kuro',
+  takami: 'shibuya-takami',
+  myeonghwa: 'choe-myeonghwa',
 };
 
 export function renderSakiCard(props: SakiCardProps): TemplateResult {
@@ -48,7 +51,9 @@ export function renderSakiCard(props: SakiCardProps): TemplateResult {
         ? 'Koromo Amae — Lunar Clock [Normal]'
         : rawId === 'yuuki-normal'
           ? 'Yuuki Kataoka — First Dealer [Normal]'
-          : rawId;
+          : rawId === 'myeonghwa'
+            ? 'Myeonghwa Choe — Wind Specialization [Normal]'
+            : rawId;
 
   return html`
     <div

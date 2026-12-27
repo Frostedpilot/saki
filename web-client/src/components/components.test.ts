@@ -16,6 +16,7 @@ import { render } from 'lit-html';
 import { renderMelds, type MeldPlacement } from './melds';
 import { renderDiscards } from './discards';
 import { renderSakiCard } from './saki-card';
+import { POWER_GUIDE_ENTRIES } from './powers-guide';
 
 // --------------------------------------------------------------- test harness
 
@@ -310,16 +311,108 @@ describe('renderSakiCard', () => {
       ['koromo', 'amae-koromo'],
       ['koromo-normal', 'amae-koromo'],
       ['yuuki', 'kataoka-yuuki'],
+      ['yuuki-normal', 'kataoka-yuuki'],
       ['hisa', 'takei-hisa'],
       ['mako', 'someya-mako'],
       ['yuu', 'matsumi-yuu'],
       ['kuro', 'matsumi-kuro'],
+      ['takami', 'shibuya-takami'],
       ['teru', 'miyanaga-teru'],
       ['toki', 'onjouji-toki'],
+      ['myeonghwa', 'choe-myeonghwa'],
     ];
     for (const [id, cls] of cases) {
       const host = mount(renderSakiCard({ character: id }));
       expect(host.querySelector('.saki-card')!.className, `alias ${id}`).toContain(cls);
+    }
+  });
+
+  test('every power-guide key resolves to a card sprite class defined in saki-cards.scss', () => {
+    // Every `.saki-card.<class>` selector in web-client/src/styles/saki-cards.scss.
+    // Kept literal because Vitest does not expose raw SCSS text to the test bundle.
+    const spriteClasses = new Set<string>([
+      'aislinn-wishart',
+      'amae-koromo',
+      'anetai-toyone',
+      'arakawa-kei',
+      'atago-hiroe',
+      'atago-kinue',
+      'atarashi-ako',
+      'choe-myeonghwa',
+      'ezaki-hitomi',
+      'fukuji-mihoko',
+      'funakubo-hiroko',
+      'hanada-kirame',
+      'hao-huiyu',
+      'haramura-nodoka',
+      'hirose-sumire',
+      'hisa',
+      'ikeda-kana',
+      'inoue-jun',
+      'iwadate-yuan',
+      'iwato-kasumi',
+      'jindai-komaki',
+      'kainou-yoshiko',
+      'kajiki-yumi',
+      'kakura-kurumi',
+      'kanbara-satomi',
+      'karijuku-tomoe',
+      'kataoka-yuuki',
+      'koromo',
+      'kosegawa-shiromi',
+      'kunihiro-hajime',
+      'mako',
+      'mase-yuuko',
+      'matano-seiko',
+      'matsumi-kuro',
+      'matsumi-yuu',
+      'maya-yukiko',
+      'megan-davin',
+      'miyanaga-saki',
+      'miyanaga-teru',
+      'motouchi-naruka',
+      'nanpo-kazue',
+      'nelly-virsaladze',
+      'nodoka',
+      'onjouji-toki',
+      'oohoshi-awai',
+      'ryuumonbuchi-touka',
+      'sagimori-arata',
+      'saki',
+      'sawamura-tomoki',
+      'senoo-kaori',
+      'shibuya-takami',
+      'shimizudani-ryuuka',
+      'shirouzu-mairu',
+      'shishihara-sawaya',
+      'someya-mako',
+      'suehara-kyouko',
+      'takakamo-shizuno',
+      'takei-hisa',
+      'takimi-haru',
+      'teru',
+      'toki',
+      'toyouko-momoko',
+      'tsujigaito-satoha',
+      'tsuruta-himeko',
+      'ueshige-suzu',
+      'usuzawa-sae',
+      'usuzumi-hatsumi',
+      'yae-kobashiri',
+      'yoshitome-miharu',
+      'yumeno-maho',
+      'yuuki',
+    ]);
+
+    for (const entry of POWER_GUIDE_ENTRIES) {
+      const host = mount(renderSakiCard({ character: entry.key, preview: true }));
+      const cardClasses = [...host.querySelector('.saki-card')!.classList];
+      const sprite = cardClasses.find((cls) => spriteClasses.has(cls));
+      expect(sprite, `power key ${entry.key} must resolve to a sprite class`).toBeDefined();
+
+      const previewClasses = [...host.querySelector('.saki-card-preview')!.classList];
+      const previewSprite = previewClasses.find((cls) => spriteClasses.has(cls));
+      expect(previewSprite, `power key ${entry.key} preview must resolve to the same sprite class`).toBe(sprite);
     }
   });
 

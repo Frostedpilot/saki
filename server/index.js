@@ -10,6 +10,9 @@ const { Room } = require('./room');
 const { createStaticHandler } = require('./static');
 
 const PORT = parseInt(process.env.PORT || '24141', 10);
+// Bind loopback by default (the address the startup log advertises) so local
+// runs and tests do not collide with Windows' excluded 0.0.0.0 port ranges.
+const HOST = process.env.HOST || '127.0.0.1';
 const PUBLIC = path.join(__dirname, 'public');
 
 // ------------------------------------------------------------- static HTTP
@@ -215,6 +218,6 @@ wss.on('connection', (ws) => {
   });
 });
 
-server.listen(PORT, () => {
-  console.log(`[bridge] saki bridge listening on http://127.0.0.1:${PORT}  (ws at /ws)`);
+server.listen(PORT, HOST, () => {
+  console.log(`[bridge] saki bridge listening on http://${HOST}:${PORT}  (ws at /ws)`);
 });

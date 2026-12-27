@@ -13,6 +13,7 @@ const os = require('node:os');
 const path = require('node:path');
 
 const { Table } = require('../table');
+const { fileFor } = require('../journal');
 const replay = require('../../engine/replay');
 
 function makeTable(seed, powerSeats = ['none', 'none', 'none', 'none']) {
@@ -88,6 +89,62 @@ test('a power match journal verifies across hands', async () => {
     const journal = replay.fromJSON(fs.readFileSync(file, 'utf8'));
     assert.ok(journal.actions.length > 0);
     replay.verifyJournal(journal); // throws on the first impossible action
+  } finally {
+    if (previous === undefined) delete process.env.SAKI_JOURNAL_DIR;
+    else process.env.SAKI_JOURNAL_DIR = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('fileFor keeps same-seed journals at distinct paths', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saki-journal-filefor-'));
+  try {
+    const first = fileFor(dir, 24682);
+    assert.equal(path.basename(first), 'match-24682.json');
+    fs.writeFileSync(first, '{}');
+
+    const second = fileFor(dir, 24682);
+    assert.notEqual(second, first);
+    assert.equal(path.basename(second), 'match-24682-2.json');
+    fs.writeFileSync(second, '{}');
+
+    const third = fileFor(dir, 24682);
+    assert.notEqual(third, second);
+    assert.equal(path.basename(third), 'match-24682-3.json');
+    assert.equal(path.basename(fileFor(dir, -1)), 'match-4294967295.json');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('two same-seed hands write separate journals that both replay', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'saki-journal-collision-'));
+  const previous = process.env.SAKI_JOURNAL_DIR;
+  process.env.SAKI_JOURNAL_DIR = dir;
+  try {
+    const first = makeTable(24682);
+    await first.playOneHand();
+    const firstFile = first.flushJournal();
+    assert.ok(firstFile && fs.existsSync(firstFile));
+    const firstContents = fs.readFileSync(firstFile, 'utf8');
+
+    const second = makeTable(24682);
+    await second.playOneHand();
+    await second.playOneHand();
+    const secondFile = second.flushJournal();
+    assert.ok(secondFile && fs.existsSync(secondFile));
+
+    assert.notEqual(secondFile, firstFile);
+    assert.equal(path.basename(firstFile), 'match-24682.json');
+    assert.equal(path.basename(secondFile), 'match-24682-2.json');
+    assert.equal(fs.readFileSync(firstFile, 'utf8'), firstContents, 'the existing journal is left untouched');
+
+    for (const file of [firstFile, secondFile]) {
+      const journal = replay.fromJSON(fs.readFileSync(file, 'utf8'));
+      assert.equal(journal.initialSeed, 24682);
+      const result = replay.verifyJournal(journal);
+      assert.ok(result.draws > 0 && result.discards > 0, `${path.basename(file)} must replay`);
+    }
   } finally {
     if (previous === undefined) delete process.env.SAKI_JOURNAL_DIR;
     else process.env.SAKI_JOURNAL_DIR = previous;

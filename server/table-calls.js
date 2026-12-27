@@ -270,11 +270,22 @@ async function doOpenCall(table, q, from, tile, kind) {
     if (table.powerOf(q) !== 'none') {
       table.maybeActivateTier(q, ctx.kanCount + 1);
     }
+    table.syncPowerState();
+    if (ctx.state.powers && typeof ctx.state.powers.prepareKanDora === 'function') {
+      ctx.state.powers.prepareKanDora(ctx.kanCount + 1, ctx.state);
+    }
     ctx.revealKanDora();
+    table.syncPowerState();
+    if (ctx.state.powers && typeof ctx.state.powers.prepareRinshanDraw === 'function') {
+      ctx.state.powers.prepareRinshanDraw(q, ctx.rinshanIdx, ctx.state);
+    }
     const rt = ctx.dead[ctx.rinshanIdx++];
     if (rt !== undefined) {
       table.recordJournal(q, 'rinshan', rt);
       qp.hand.push(rt);
+      if (ctx.state.powers && typeof ctx.state.powers.enforceDoraOwnership === 'function') {
+        ctx.state.powers.enforceDoraOwnership(ctx.state);
+      }
       qp.lastDrawn = rt;
       qp.lastDrawWasKan = true;
       H.clearTempFuritenOnDraw(qp); // a kan draw is still a draw

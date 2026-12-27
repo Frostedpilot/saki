@@ -17,6 +17,7 @@ const { createYuukiHooks } = require('../../engine/powers/rosters/yuuki');
 const { createKoromoHooks } = require('../../engine/powers/rosters/koromo');
 const { createHisaHooks } = require('../../engine/powers/rosters/hisa');
 const { createRNG } = require('../../engine/rng');
+const { doOpenCall } = require('../table-calls');
 
 const RON_HAND = ['1m', '2m', '3m', '5m', '6m', '7m', '5z', '5z', '5z', '6s', '7s', '8s', '2p'];
 const TENPAI_HAND = ['1m', '2m', '3m', '4m', '5m', '6m', '7m', '8m', '9m', '1p', '1p', '1p', '2p'];
@@ -412,6 +413,51 @@ test('dora ownership sweeps, kan-dora preparation and rinshan protection dispatc
   state.powers.prepareKanDora(2, state);
   state.powers.prepareRinshanDraw(1, 0, state);
   assert.deepEqual(calls, [['enforce'], ['kan', 2], ['rinshan', 1, 0]]);
+});
+
+test('a daiminkan runs broadcastCall, kan-dora, rinshan and dora-ownership hooks like an own kan', async () => {
+  const events = [];
+  const t = makeTable({
+    registers: [
+      [
+        0,
+        {
+          prepareKanDora: (nextKanIndex) => events.push(['kan', nextKanIndex]),
+          prepareRinshanDraw: (drawSeat, slotIdx) => events.push(['rinshan', drawSeat, slotIdx]),
+          enforceDoraOwnership: () => events.push(['enforce', t.ctx.players[0].hand.includes('9s')]),
+        },
+      ],
+      [
+        1,
+        {
+          onOpponentCall: (caller, kind) => events.push(['call', caller, kind]),
+        },
+      ],
+    ],
+  });
+  t.ctx.players[0].hand = ['5m', '5m', '5m', '2p', '3p', '4p', '2s', '3s', '4s', '6s', '7s', '8s', '1z'];
+  t.ctx.players[3].discards = ['5m'];
+  t.ctx.dead = ['1m', '9s'];
+  t.ctx.rinshanIdx = 1;
+  t.ctx.kanCount = 2;
+  t.ctx.revealKanDora = function () {
+    events.push(['reveal', this.kanCount]);
+    this.kanCount++;
+  };
+  t.discardAfterCall = async () => null;
+
+  const out = await doOpenCall(t, 0, 3, '5m', 'daiminkan');
+
+  assert.equal(out.end, false);
+  assert.deepEqual(t.ctx.players[0].melds, [{ tiles: ['5m', '5m', '5m', '5m'], open: true, type: 'kan' }]);
+  assert.equal(t.ctx.rinshanIdx, 2, 'the rinshan slot is consumed once');
+  assert.deepEqual(events, [
+    ['call', 0, 'daiminkan'],
+    ['kan', 3],
+    ['reveal', 2],
+    ['rinshan', 0, 1],
+    ['enforce', true],
+  ]);
 });
 
 test('turnClockFor passes the acting seat to targeted clock hooks', () => {

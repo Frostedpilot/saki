@@ -9,6 +9,7 @@
 
 const P = require('./protocol');
 const { Table } = require('./table');
+const { ROSTERS } = require('./rosters');
 
 // Default power per seat.  Override with SAKI_POWER_SEATS env (comma-separated
 // seat indices that get 'saki'; all others get 'none').
@@ -193,24 +194,13 @@ class Room {
       return;
     }
     if (Array.isArray(powerSeats) && powerSeats.length === 4) {
-      const valid = [
-        'none',
-        'saki',
-        'hisa',
-        'koromo',
-        'yuuki',
-        'yuuki-normal',
-        'mako',
-        'nodoka',
-        'saki-normal',
-        'koromo-normal',
-        'yuu',
-        'kuro',
-        'takami',
-      ];
       const dropped = [];
       this.powerSeats = powerSeats.map((p, i) => {
-        if (valid.includes(p)) return p;
+        // A missing/blank seat entry means no power, same as the explicit 'none'.
+        if (p === null || p === undefined || p === '') return 'none';
+        // Every other accepted key comes from the roster registry itself, so a
+        // new roster is selectable without maintaining a second allowlist here.
+        if (p === 'none' || (typeof p === 'string' && Object.prototype.hasOwnProperty.call(ROSTERS, p))) return p;
         dropped.push(`seat ${i}: ${JSON.stringify(p)}`);
         return 'none';
       });

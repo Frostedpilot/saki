@@ -54,7 +54,7 @@ const FIXED_SEED =
     ? parseInt(process.env.BRIDGE_TEST_SEED, 10)
     : 20240617;
 
-function startServer(seed = FIXED_SEED) {
+function startServerOnce(seed) {
   return new Promise((resolve, reject) => {
     const port = 20000 + Math.floor(Math.random() * 20000);
     const child = spawn(process.execPath, ['index.js'], {
@@ -62,6 +62,7 @@ function startServer(seed = FIXED_SEED) {
       env: {
         ...process.env,
         PORT: String(port),
+        HOST: '127.0.0.1',
         SAKI_POWER_SEATS: '0',
         BOT_DELAY_MS: '0',
         SAKI_SEED: String(seed),
@@ -91,6 +92,21 @@ function startServer(seed = FIXED_SEED) {
       reject(new Error(`server exited early (${code}):\n${log}`));
     });
   });
+}
+
+// Ports come from a random pool, so an occasional collision (or a Windows
+// excluded range) can make the child exit before it listens. Retry on a fresh
+// port; a genuine startup failure still fails every attempt.
+async function startServer(seed = FIXED_SEED) {
+  let lastError;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      return await startServerOnce(seed);
+    } catch (e) {
+      lastError = e;
+    }
+  }
+  throw lastError;
 }
 
 class MockClient {
@@ -307,6 +323,36 @@ test('a non-numeric SAKI_SEED warns and falls back to random rather than silentl
     if (saved === undefined) delete process.env.SAKI_SEED;
     else process.env.SAKI_SEED = saved;
   }
+});
+
+test('SetPowers derives accepted keys from the roster registry and rejects unknown ones', () => {
+  const { Room } = require('../room');
+  const { ROSTERS } = require('../rosters');
+  const room = new Room({}, 'POWERS', {});
+  room.broadcastRoomState = () => {};
+  const errors = [];
+  room.sendError = (seat, code, message) => errors.push({ seat, code, message });
+
+  for (const key of Object.keys(ROSTERS)) {
+    room.onSetPowers({ seat: 0 }, [key, null, '', 'none']);
+    assert.deepEqual(room.powerSeats, [key, 'none', 'none', 'none'], `roster key ${key}`);
+  }
+  assert.deepEqual(errors, [], 'null and empty seat entries mean no power, not an error');
+
+  ROSTERS['test-roster'] = () => ({});
+  try {
+    room.onSetPowers({ seat: 0 }, ['test-roster', 'none', 'none', 'none']);
+    assert.equal(room.powerSeats[0], 'test-roster', 'a newly registered roster needs no second allowlist');
+  } finally {
+    delete ROSTERS['test-roster'];
+  }
+
+  room.onSetPowers({ seat: 0 }, ['bogus', 'saki', 'nope', 'none']);
+  assert.deepEqual(room.powerSeats, ['none', 'saki', 'none', 'none']);
+  assert.equal(errors.length, 1);
+  assert.equal(errors[0].code, 'InvalidPower');
+  assert.match(errors[0].message, /bogus/);
+  assert.match(errors[0].message, /nope/);
 });
 
 test('full bridge match (1 human + 3 CPU) completes with GameOver', { timeout: 90000 }, async () => {

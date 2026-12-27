@@ -17,7 +17,13 @@ function journalDir() {
 }
 
 function fileFor(dir, seed) {
-  return path.join(dir, `match-${seed >>> 0}.json`);
+  const base = path.join(dir, `match-${seed >>> 0}`);
+  let file = `${base}.json`;
+  // Two matches can share a seed (a rematch with SAKI_SEED pinned, or a
+  // replay re-run). Keep the first write at the canonical name and put later
+  // collisions beside it instead of silently overwriting an existing journal.
+  for (let n = 2; fs.existsSync(file); n++) file = `${base}-${n}.json`;
+  return file;
 }
 
 // Pretty-print only the top level: actions stay one per line so a journal is
