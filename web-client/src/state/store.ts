@@ -504,8 +504,12 @@ export class GameStore {
     this.notify();
   }
 
-  public usePower(tile: string, target: number): void {
-    this.socket.send({ UsePower: { tile, target } });
+  public usePower(tile?: string, target?: number): void {
+    if (tile === undefined && target === undefined) {
+      this.socket.send({ UsePower: {} });
+      return;
+    }
+    this.socket.send({ UsePower: { tile: tile as string, target: target as number } });
   }
 
   public setCpuLevel(level: string): void {

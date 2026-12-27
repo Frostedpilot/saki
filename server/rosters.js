@@ -4,10 +4,6 @@
 // Roster loading must never take the server down, but a silent catch hid real
 // breakage: a typo'd or broken roster made its seat a no-op with no log line.
 // Load defensively and say so loudly, once, naming the key that failed.
-
-// Roster loading must never take the server down, but a silent catch hid real
-// breakage: a typo'd or broken roster made its seat a no-op with no log line.
-// Load defensively and say so loudly, once, naming the key that failed.
 const ROSTERS = {};
 function loadRoster(key, load) {
   try {
@@ -30,5 +26,6 @@ loadRoster('yuu', () => require('../engine/powers/rosters/achiga').createYuuHook
 loadRoster('kuro', () => require('../engine/powers/rosters/kuro').createKuroHooks);
 loadRoster('yuuki-normal', () => require('../engine/powers/rosters/yuuki-normal').createYuukiNormalHooks);
 loadRoster('takami', () => require('../engine/powers/rosters/takami').createTakamiHooks);
+loadRoster('myeonghwa', () => require('../engine/powers/rosters/myeonghwa').createMyeonghwaHooks);
 
 module.exports = { ROSTERS, loadRoster };

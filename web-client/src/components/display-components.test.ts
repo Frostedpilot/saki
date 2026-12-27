@@ -591,4 +591,30 @@ describe('power status line', () => {
       mount(renderPowerBadge(base, { ...opts, isYou: false })).querySelector('.power-badge__activation')
     ).toBeNull();
   });
+
+  test('Myeonghwa gets a Sing button only for her own seat while Windsong is available', () => {
+    let clicks = 0;
+    const base = {
+      power: 'myeonghwa',
+      active: true,
+      type: 'normal',
+      status: 'East seat wind ×3 · Song ready',
+      activationAvailable: true,
+    } as any;
+    const opts = { isYou: true, onActivatePower: () => clicks++ };
+    const host = mount(renderPowerBadge(base, opts));
+    const panel = host.querySelector('.power-badge__activation');
+    expect(panel).not.toBeNull();
+    const button = host.querySelector('.power-badge__activation-btn') as HTMLElement;
+    expect(button.textContent).toContain('Sing');
+    button.dispatchEvent(new Event('click'));
+    expect(clicks).toBe(1);
+
+    expect(
+      mount(renderPowerBadge({ ...base, activationAvailable: false }, opts)).querySelector('.power-badge__activation')
+    ).toBeNull();
+    expect(
+      mount(renderPowerBadge(base, { ...opts, isYou: false })).querySelector('.power-badge__activation')
+    ).toBeNull();
+  });
 });

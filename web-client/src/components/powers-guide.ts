@@ -312,7 +312,7 @@ export const POWER_GUIDE_ENTRIES: PowerGuideEntry[] = [
     passive: [
       'Whenever Saki holds a triplet of a tile — concealed or as an open pon — the live fourth copy draws at ×4.0 weight. At tenpai that fourth copy jumps to ×30.0 weight, fishing for the kan/rinshan line.',
       'Aka-aware: a red five counts as the matching five for triplet and fourth-copy checks.',
-      'Whenever she declares a kan, the replacement dead-wall slot is pinned: if she is tenpai on the kan, the exact live winning wait is placed on the rinshan slot for a 100% Rinshan Kaihou tsumo. Otherwise the slot is pinned to an advancing tile that lowers or preserves shanten, never an exhausted kind.',
+      'Whenever she declares a kan, the replacement dead-wall slot is pinned: if she is tenpai on the kan, the exact live winning wait is placed on the rinshan slot for a 100% Rinshan Kaihou tsumo. Otherwise, when no live winning wait exists, the slot is pinned to a live tile that strictly lowers her shanten (strongest gain first, never an exhausted kind); if no such tile exists, the kan declines without altering the dead wall.',
       'Weakness: any kan declared by another player in the same hand disables her power for the rest of that hand. Her own kan does not.',
     ],
     notes: ['No gauge, no tiers, no arming — the passive and her own kan guarantee are always on unless severed.'],
@@ -415,6 +415,26 @@ export const POWER_GUIDE_ENTRIES: PowerGuideEntry[] = [
     notes: [
       'If another seat draws the last live tile, the anchor clears and the last tile is still the pinned tile. If all waits are dead, no anchor is set; reaching tenpai later below 20 can still pin one.',
       'Her anchor composes with Kuro’s dora fence — a reserved final dora goes to the anchored Haitei tile rather than the funnel.',
+    ],
+  },
+  {
+    key: 'myeonghwa',
+    character: 'Myeonghwa Choe',
+    school: 'Rinkai Girls’ High',
+    powerName: 'Wind Specialization / Windsong',
+    type: 'normal',
+    summary:
+      'The God of Wind opens with guaranteed seat-wind triplets — and the South round-wind triplet — then sings once per hanchan to sharpen her luck for a round.',
+    passiveName: 'Wind Specialization (Venter)',
+    passive: [
+      'Before physical hand 17, every starting hand receives three copies of Myeonghwa’s seat wind, reserved from the live pool before the wanpai and other hands are dealt. In South round it also receives three copies of the round wind (South); when seat and round wind are the same, the double wind is three copies total so the four-copy physical limit is respected.',
+      'Her live draws weight every wind tile (East, South, West, North) ×3.0.',
+      'Wind God Ascendant: once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the triplet guarantee and South round-wind override end immediately. From that hand on, her 13-tile opening deal and her live draws both weight every wind tile ×3.0 instead — no waiting for South.',
+      'Windsong (once per hanchan): sing to boost her luck for the rest of the current round (hand). Tiles that improve her hand or complete her wait draw ×2.0, stacking multiplicatively with ×3.0 wind weight. The boost expires next hand; the one shot stays spent for the match.',
+    ],
+    notes: [
+      'Normal-type: no Flow gauge or tiers. Opening triplets use the Phase 0 pre-deal reservation path; the hand-17+ weighted opening uses core’s weighted deal shape with a persistent hand counter.',
+      'The Sing button appears on her own passive badge while Windsong is unused and activation is allowed. Activation broadcasts Windsong with a cut-in, log entry and synthesized wind-chime cue.',
     ],
   },
 ];
@@ -599,7 +619,7 @@ export function renderPowersGuide(store: GameStore, options?: { overlay?: boolea
             <p>
               Normal seats are always-on passives outside the Flow economy: their gauge is pinned at 0, they never arm
               or spend tiers, and their rules either apply automatically or trigger from table events. Most have no
-              manual button at all; Kuro’s single Dora Send is the one one-shot exception.
+              manual button at all; Kuro’s Dora Send and Myeonghwa’s Windsong are the one-shot exceptions.
             </p>
           </div>
         </section>

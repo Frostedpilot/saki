@@ -183,7 +183,7 @@ export type ClientMessage =
   | { SetCpuConfigs: { cpu_configs: Array<{ level: string; personality: string }> } }
   | { SetPowers: { power_seats: string[] } }
   | { SelectPowerTier: { tier: number } }
-  | { UsePower: { tile: string; target: number } }
+  | { UsePower: { tile?: string; target?: number } }
   | { StartGame: Record<string, unknown> }
   | { Action: ClientAction }
   | 'ReadyNextRound'

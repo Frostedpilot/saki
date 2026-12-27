@@ -70,6 +70,7 @@ export function renderBoard(store: GameStore): TemplateResult {
             isYou: isYourSeat,
             onSelectTier: (tier: number) => store.selectPowerTier(tier),
             onUsePower: isYourSeat ? (tile: string, target: number) => store.usePower(tile, target) : undefined,
+            onActivatePower: isYourSeat ? () => store.usePower() : undefined,
             doraChoices: isYourSeat ? kuroDoraChoices : undefined,
             targetChoices: isYourSeat ? kuroTargetChoices : undefined,
           })}

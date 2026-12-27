@@ -54,6 +54,7 @@ describe('powers guide page', () => {
       'kuro',
       'takami',
       'koromo-normal',
+      'myeonghwa',
     ];
     expect(POWER_GUIDE_ENTRIES.map((e) => e.key).sort()).toEqual([...expected].sort());
     expect(new Set(POWER_GUIDE_ENTRIES.map((e) => e.key)).size).toBe(POWER_GUIDE_ENTRIES.length);
@@ -61,14 +62,14 @@ describe('powers guide page', () => {
 
   test('renders one card per power, split into Flow and Normal sections', () => {
     const host = mount(renderPowersGuide(fakeStore() as any));
-    expect(host.querySelectorAll('.power-guide-card').length).toBe(12);
+    expect(host.querySelectorAll('.power-guide-card').length).toBe(13);
     expect(host.querySelectorAll('.power-guide-card--flow').length).toBe(6);
-    expect(host.querySelectorAll('.power-guide-card--normal').length).toBe(6);
+    expect(host.querySelectorAll('.power-guide-card--normal').length).toBe(7);
     for (const entry of POWER_GUIDE_ENTRIES) {
       expect(host.querySelector(`[data-power="${entry.key}"]`), entry.key).not.toBeNull();
     }
     expect(host.querySelector('.powers-intro__box--flow h2')!.textContent).toContain('6');
-    expect(host.querySelector('.powers-intro__box--normal h2')!.textContent).toContain('6');
+    expect(host.querySelector('.powers-intro__box--normal h2')!.textContent).toContain('7');
   });
 
   test('flow cards explain their tiers while normal cards are passive with no tier console', () => {
@@ -97,6 +98,21 @@ describe('powers guide page', () => {
     const yuukiNormal = host.querySelector('[data-power="yuuki-normal"]')!;
     expect(yuukiNormal.textContent).toContain('First Dealer');
     expect(yuukiNormal.textContent).toContain('dead weight');
+    const myeonghwa = host.querySelector('[data-power="myeonghwa"]')!;
+    expect(myeonghwa.textContent).toContain('Wind Specialization');
+    expect(myeonghwa.textContent).toContain('Windsong');
+    expect(myeonghwa.textContent).toContain('more than 16 physical hands');
+    expect(myeonghwa.querySelectorAll('.power-guide-tier').length).toBe(0);
+  });
+
+  test('normal Saki guide promises only strict shanten lowering and otherwise a declined kan', () => {
+    const host = mount(renderPowersGuide(fakeStore() as any));
+    const sakiNormal = host.querySelector('[data-power="saki-normal"]')!;
+    expect(sakiNormal.textContent).toContain('when no live winning wait exists');
+    expect(sakiNormal.textContent).toContain('live tile that strictly lowers her shanten (strongest gain first');
+    expect(sakiNormal.textContent).toContain('the kan declines without altering the dead wall');
+    expect(sakiNormal.textContent).not.toContain('preserves shanten');
+    expect(sakiNormal.textContent).not.toContain('lowers or preserves');
   });
 
   test('back buttons close the guide', () => {

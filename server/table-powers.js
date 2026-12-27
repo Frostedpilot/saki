@@ -366,6 +366,11 @@ function activatePower(table, seat, opts = {}) {
     if (typeof table.sendError === 'function') table.sendError(seat, 'InvalidAction', 'seat has no power');
     return { ok: false, reason: 'no-power' };
   }
+  if (table.awaitingReady) {
+    if (typeof table.sendError === 'function')
+      table.sendError(seat, 'InvalidAction', 'round over - wait for next hand');
+    return { ok: false, reason: 'round-over' };
+  }
   const state = table.ctx && table.ctx.state;
   const hooks = state && state.powers ? state.powers.hooksFor(seat) : null;
   if (!hooks || typeof hooks.tryActivate !== 'function') {

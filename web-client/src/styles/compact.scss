@@ -1,0 +1,951 @@
+/* Compact HUD for real 1080p browser viewports (browser chrome / display
+   scaling) and smaller laptops. The large 1920×1080 layout is only used when
+   BOTH dimensions are available; everything else falls back to these compact
+   station, badge, action-bar and log sizes. */
+
+@media (max-width: 1880px), (max-height: 1020px) {
+  /* ------------------------------------------------------------- header */
+  .board-header {
+    height: 40px;
+    gap: 10px;
+    padding: 0 16px;
+  }
+
+  .board-header__title {
+    font-size: 1rem;
+  }
+
+  .board-header__meta {
+    gap: 12px;
+    font-size: 0.82rem;
+  }
+
+  .board-header__guide-btn,
+  .board-header__leave-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
+  }
+
+  .board-viewport {
+    height: calc(100vh - 40px);
+    padding: 6px;
+  }
+
+  /* ------------------------------------------------------ player stations */
+  .player-station {
+    gap: 6px;
+    padding: 8px;
+    border-radius: 10px;
+  }
+
+  .player-station--bottom {
+    bottom: 10px;
+    left: 10px;
+    width: 252px;
+    padding: 7px 8px;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'card info'
+      'badge badge';
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .player-station--bottom .saki-card {
+    --card-w: 40px;
+  }
+
+  .player-station--bottom .saki-card-empty {
+    width: 40px !important;
+    height: 58px !important;
+  }
+
+  .player-station--bottom .player-station__card-box {
+    display: contents;
+  }
+
+  .player-station--bottom .saki-card-wrapper,
+  .player-station--bottom .saki-card-empty {
+    grid-area: card;
+    justify-self: center;
+  }
+
+  .player-station--bottom .power-badge {
+    grid-area: badge;
+    width: 100%;
+  }
+
+  .player-station--bottom .player-station__info {
+    grid-area: info;
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+  }
+
+  .player-station--left {
+    left: 10px;
+    /* Centers the 200px-tall side station between the fixed-height top and
+       bottom HUDs on every compact height (720–1000px). */
+    top: calc(50% - 74px);
+    padding: 7px 8px;
+  }
+
+  .player-station--right {
+    right: 10px;
+    top: calc(50% - 74px);
+    padding: 7px 8px;
+  }
+
+  .player-station--top {
+    top: 8px;
+    right: 8px;
+  }
+
+  .player-station--left .power-badge,
+  .player-station--right .power-badge {
+    width: 180px;
+  }
+
+  .player-station__card-box {
+    gap: 4px;
+  }
+
+  .player-station__info {
+    flex: 0 0 auto;
+    width: 142px;
+    min-width: 0;
+    gap: 3px;
+  }
+
+  .player-station__name-row {
+    gap: 5px;
+  }
+
+  .player-station__name {
+    max-width: 150px;
+    font-size: 0.8rem;
+  }
+
+  .player-station__wind {
+    padding: 1px 5px;
+    font-size: 0.7rem;
+  }
+
+  .player-station__turn-pill {
+    gap: 3px;
+    padding: 2px 7px;
+    font-size: 0.7rem;
+  }
+
+  .player-station__bank {
+    font-size: 0.68rem;
+  }
+
+  .player-station__score {
+    font-size: 0.98rem;
+  }
+
+  .player-station .saki-card {
+    --card-w: 44px;
+  }
+
+  .player-station .saki-card-empty {
+    width: 44px !important;
+    height: 63px !important;
+    padding: 2px !important;
+    font-size: 0.62rem !important;
+  }
+
+  /* ---------------------------------------------------------- power badges */
+  .power-badge {
+    width: 154px;
+    gap: 3px;
+    padding: 5px 6px;
+    border-radius: 7px;
+    font-size: 0.72rem;
+  }
+
+  .power-badge--is-you {
+    width: 168px;
+  }
+
+  .power-badge__header {
+    gap: 4px;
+    font-size: 0.72rem;
+  }
+
+  .power-badge__icon {
+    font-size: 0.76rem;
+  }
+
+  .power-badge__name {
+    font-size: 0.7rem;
+  }
+
+  .power-badge__pct {
+    font-size: 0.72rem;
+  }
+
+  .power-badge--passive .power-badge__pct {
+    font-size: 0.68rem;
+  }
+
+  .power-badge__sub {
+    gap: 3px;
+  }
+
+  .power-badge__power-name {
+    font-size: 0.7rem;
+    line-height: 1.2;
+  }
+
+  .power-badge__kind {
+    padding: 0 4px;
+    font-size: 0.68rem;
+  }
+
+  .power-badge__meter {
+    height: 5px;
+  }
+
+  .power-badge__status,
+  .power-badge__advice {
+    font-size: 0.7rem;
+    line-height: 1.3;
+  }
+
+  .power-badge__advice {
+    padding: 3px 5px;
+    -webkit-line-clamp: 2;
+  }
+
+  .power-badge__tier-caption {
+    display: none;
+  }
+
+  .power-badge__tiers {
+    gap: 3px;
+  }
+
+  .power-badge__tier-btn {
+    flex-basis: calc(50% - 2px);
+    min-height: 30px;
+    gap: 1px;
+    padding: 3px 4px;
+    border-radius: 4px;
+  }
+
+  .power-badge__tier-id {
+    font-size: 0.7rem;
+  }
+
+  .power-badge__tier-flow {
+    display: none;
+  }
+
+  .power-badge__tier-title {
+    font-size: 0.68rem;
+    line-height: 1.15;
+  }
+
+  .power-badge__tier-conserve {
+    min-height: 24px;
+    padding: 2px 4px;
+    font-size: 0.7rem;
+  }
+
+  .power-badge__tier-effect {
+    padding: 3px 5px;
+    font-size: 0.68rem;
+    line-height: 1.3;
+  }
+
+  .power-badge__activation {
+    gap: 4px;
+  }
+
+  .power-badge__activation-field span {
+    font-size: 0.68rem;
+  }
+
+  .power-badge__activation-field select {
+    min-height: 26px;
+    padding: 2px 4px;
+    font-size: 0.7rem;
+  }
+
+  .power-badge__activation-btn {
+    min-height: 26px;
+    padding: 3px 5px;
+    font-size: 0.7rem;
+  }
+
+  /* -------------------------------------------------- bottom hand stack */
+  .player-hand {
+    gap: 1.5px;
+    padding: 3px;
+  }
+
+  .player-flow-bar {
+    gap: 6px;
+    margin-bottom: 3px;
+    padding: 2px 8px;
+  }
+
+  .player-flow-bar__label,
+  .player-flow-bar__value {
+    font-size: 0.7rem;
+  }
+
+  .player-flow-bar__track {
+    width: 84px;
+    height: 5px;
+  }
+
+  .player-flow-bar__tag {
+    padding: 0 5px;
+    font-size: 0.68rem;
+  }
+
+  .action-bar {
+    flex-shrink: 0;
+    gap: 5px;
+    margin-bottom: 6px;
+    padding: 3px 8px;
+    border-radius: 16px;
+  }
+
+  .action-bar__btn {
+    min-height: 30px;
+    padding: 4px 11px;
+    border-radius: 14px;
+    font-size: 0.78rem;
+  }
+
+  .action-bar__prompt {
+    padding: 0 2px;
+    font-size: 0.76rem;
+  }
+
+  .hand-waits-hint {
+    gap: 6px;
+    margin-bottom: 4px;
+    padding: 3px 10px;
+  }
+
+  .hand-waits-hint__label,
+  .hand-waits-hint__count {
+    font-size: 0.72rem;
+  }
+
+  .hand-waits-hint__item .mahjong-tile {
+    width: 22px !important;
+    height: 29px !important;
+    max-width: 22px !important;
+    max-height: 29px !important;
+    min-width: 22px !important;
+    min-height: 29px !important;
+  }
+
+  /* --------------------------------------------------------------- log */
+  .game-log {
+    right: 8px;
+    bottom: 10px;
+    border-radius: 8px;
+  }
+
+  .game-log--expanded {
+    width: 296px;
+    height: 258px;
+  }
+
+  .game-log--collapsed {
+    height: 38px;
+  }
+
+  .game-log__header {
+    min-height: 36px;
+    padding: 6px 10px;
+  }
+
+  .game-log__title {
+    gap: 6px;
+    font-size: 0.8rem;
+  }
+
+  .game-log__count {
+    padding: 1px 6px;
+    font-size: 0.7rem;
+  }
+
+  .game-log__toggle-btn {
+    min-width: 26px;
+    min-height: 26px;
+    font-size: 0.74rem;
+  }
+
+  .game-log__body {
+    gap: 5px;
+    padding: 6px;
+  }
+
+  .game-log__item {
+    padding: 5px 7px;
+  }
+
+  .game-log__time,
+  .game-log__badge {
+    font-size: 0.7rem;
+  }
+
+  .game-log__msg {
+    font-size: 0.78rem;
+    line-height: 1.32;
+  }
+
+  .game-log__details {
+    font-size: 0.72rem;
+  }
+
+  /* ------------------------------------------------------------- cut-in */
+  /* Short viewports leave no vertical room between header and board, so the
+     cut-in and toast dock in the top-left gutter instead of covering the top
+     hand. */
+  .power-cutin {
+    top: 48px;
+    left: 10px;
+    transform: none;
+    max-width: calc((100vw - var(--table-size)) / 2 - 24px);
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 6px 10px;
+    border-radius: 9px;
+    animation-name: cutinPopLeft;
+  }
+
+  .power-cutin__content {
+    justify-content: flex-start;
+    gap: 1px 8px;
+    text-align: left;
+  }
+
+  .power-cutin__title {
+    font-size: 0.9rem;
+    white-space: normal;
+  }
+
+  .power-cutin__desc {
+    font-size: 0.78rem;
+    white-space: normal;
+  }
+
+  .game-toast {
+    top: 110px;
+    left: 10px;
+    transform: none;
+    max-width: calc((100vw - var(--table-size)) / 2 - 24px);
+    align-items: flex-start;
+    padding: 7px 10px;
+    font-size: 0.8rem;
+    animation: none;
+  }
+}
+
+@keyframes cutinPopLeft {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Medium HUD: wide 1080p windows that are shorter than fullscreen (e.g. a
+   1920×900–1020 CSS viewport at 100% while a 125% scaled 1080p laptop lands in
+   the compact tier at ~1536×755). Sizes sit between compact and large so the
+   physical HUD proportions stay consistent across both scaling modes. */
+@media (min-width: 1701px) and (min-height: 920px) and (max-height: 1020px) {
+  .board-header {
+    height: 44px;
+    padding: 0 20px;
+    gap: 12px;
+  }
+
+  .board-header__title {
+    font-size: 1.08rem;
+  }
+
+  .board-header__meta {
+    gap: 16px;
+    font-size: 0.88rem;
+  }
+
+  .board-header__guide-btn,
+  .board-header__leave-btn {
+    min-height: 30px;
+    padding: 5px 12px;
+    font-size: 0.8rem;
+  }
+
+  .board-viewport {
+    height: calc(100vh - 44px);
+    padding: 6px;
+  }
+
+  .player-station {
+    gap: 8px;
+    padding: 10px;
+    border-radius: 11px;
+  }
+
+  .player-station--bottom {
+    bottom: 12px;
+    left: 12px;
+    width: 300px;
+    padding: 10px;
+    gap: 5px 8px;
+  }
+
+  .player-station--bottom .saki-card {
+    --card-w: 52px;
+  }
+
+  .player-station--bottom .saki-card-empty {
+    width: 52px !important;
+    height: 75px !important;
+  }
+
+  .player-station--left {
+    left: 12px;
+    top: calc(50% - 78px);
+    padding: 9px 10px;
+  }
+
+  .player-station--right {
+    right: 12px;
+    top: calc(50% - 78px);
+    padding: 9px 10px;
+  }
+
+  .player-station--top {
+    top: 12px;
+    right: 12px;
+  }
+
+  .player-station__card-box {
+    gap: 5px;
+  }
+
+  .player-station__info {
+    width: 172px;
+    gap: 4px;
+  }
+
+  .player-station__name-row {
+    gap: 6px;
+  }
+
+  .player-station__name {
+    max-width: 180px;
+    font-size: 0.92rem;
+  }
+
+  .player-station__wind {
+    padding: 2px 6px;
+    font-size: 0.76rem;
+  }
+
+  .player-station__turn-pill {
+    gap: 4px;
+    padding: 3px 9px;
+    font-size: 0.78rem;
+  }
+
+  .player-station__bank {
+    font-size: 0.72rem;
+  }
+
+  .player-station__score {
+    font-size: 1.12rem;
+  }
+
+  .power-badge {
+    width: 180px;
+    gap: 4px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+  }
+
+  .power-badge--is-you {
+    width: 180px;
+  }
+
+  .player-station--bottom .power-badge {
+    width: 100%;
+  }
+
+  .power-badge__header {
+    gap: 5px;
+    font-size: 0.78rem;
+  }
+
+  .power-badge__icon {
+    font-size: 0.84rem;
+  }
+
+  .power-badge__name {
+    font-size: 0.78rem;
+  }
+
+  .power-badge__pct {
+    font-size: 0.78rem;
+  }
+
+  .power-badge--passive .power-badge__pct {
+    font-size: 0.72rem;
+  }
+
+  .power-badge__sub {
+    gap: 4px;
+  }
+
+  .power-badge__power-name {
+    font-size: 0.76rem;
+    line-height: 1.25;
+  }
+
+  .power-badge__kind {
+    padding: 1px 5px;
+    font-size: 0.72rem;
+  }
+
+  .power-badge__meter {
+    height: 6px;
+  }
+
+  .power-badge__status,
+  .power-badge__advice {
+    font-size: 0.76rem;
+    line-height: 1.35;
+  }
+
+  .power-badge__advice {
+    padding: 4px 6px;
+    -webkit-line-clamp: 2;
+  }
+
+  .power-badge__tier-caption {
+    display: flex;
+    font-size: 0.72rem;
+  }
+
+  .power-badge__tiers {
+    gap: 4px;
+  }
+
+  .power-badge__tier-btn {
+    flex-basis: calc(50% - 2px);
+    min-height: 38px;
+    gap: 2px;
+    padding: 4px 6px;
+    border-radius: 5px;
+  }
+
+  .power-badge__tier-id {
+    font-size: 0.76rem;
+  }
+
+  .power-badge__tier-flow {
+    display: inline;
+  }
+
+  .power-badge__tier-title {
+    font-size: 0.76rem;
+    line-height: 1.2;
+  }
+
+  .power-badge__tier-conserve {
+    min-height: 28px;
+    padding: 3px 6px;
+    font-size: 0.74rem;
+  }
+
+  .power-badge__tier-effect {
+    padding: 4px 6px;
+    font-size: 0.74rem;
+    line-height: 1.35;
+  }
+
+  .power-badge__activation {
+    gap: 5px;
+  }
+
+  .power-badge__activation-field span {
+    font-size: 0.74rem;
+  }
+
+  .power-badge__activation-field select {
+    min-height: 30px;
+    padding: 3px 6px;
+    font-size: 0.76rem;
+  }
+
+  .power-badge__activation-btn {
+    min-height: 30px;
+    padding: 4px 6px;
+    font-size: 0.76rem;
+  }
+
+  .player-hand {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .player-flow-bar {
+    gap: 8px;
+    margin-bottom: 4px;
+    padding: 3px 10px;
+  }
+
+  .player-flow-bar__label,
+  .player-flow-bar__value {
+    font-size: 0.76rem;
+  }
+
+  .player-flow-bar__track {
+    width: 104px;
+    height: 6px;
+  }
+
+  .player-flow-bar__tag {
+    padding: 1px 6px;
+    font-size: 0.72rem;
+  }
+
+  .action-bar {
+    gap: 6px;
+    margin-bottom: 6px;
+    padding: 4px 10px;
+    border-radius: 18px;
+  }
+
+  .action-bar__btn {
+    min-height: 34px;
+    padding: 6px 14px;
+    border-radius: 16px;
+    font-size: 0.84rem;
+  }
+
+  .action-bar__prompt {
+    padding: 0 4px;
+    font-size: 0.82rem;
+  }
+
+  .hand-waits-hint {
+    gap: 8px;
+    margin-bottom: 5px;
+    padding: 4px 12px;
+  }
+
+  .hand-waits-hint__label,
+  .hand-waits-hint__count {
+    font-size: 0.78rem;
+  }
+
+  .hand-waits-hint__item .mahjong-tile {
+    width: 24px !important;
+    height: 32px !important;
+    max-width: 24px !important;
+    max-height: 32px !important;
+    min-width: 24px !important;
+    min-height: 32px !important;
+  }
+
+  .game-log {
+    right: 14px;
+    bottom: 12px;
+    border-radius: 9px;
+  }
+
+  .game-log--expanded {
+    width: 340px;
+    height: 282px;
+  }
+
+  .game-log--collapsed {
+    height: 40px;
+  }
+
+  .game-log__header {
+    min-height: 38px;
+    padding: 7px 11px;
+  }
+
+  .game-log__title {
+    gap: 7px;
+    font-size: 0.86rem;
+  }
+
+  .game-log__count {
+    padding: 1px 6px;
+    font-size: 0.72rem;
+  }
+
+  .game-log__toggle-btn {
+    min-width: 28px;
+    min-height: 28px;
+    font-size: 0.76rem;
+  }
+
+  .game-log__body {
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .game-log__item {
+    padding: 6px 8px;
+  }
+
+  .game-log__time,
+  .game-log__badge {
+    font-size: 0.72rem;
+  }
+
+  .game-log__msg {
+    font-size: 0.82rem;
+    line-height: 1.36;
+  }
+
+  .game-log__details {
+    font-size: 0.76rem;
+  }
+
+  .power-cutin {
+    top: 52px;
+    left: 12px;
+    max-width: calc((100vw - var(--table-size)) / 2 - 28px);
+    padding: 7px 12px;
+  }
+
+  .power-cutin__title {
+    font-size: 0.96rem;
+  }
+
+  .power-cutin__desc {
+    font-size: 0.82rem;
+  }
+
+  .game-toast {
+    top: 116px;
+    left: 12px;
+    max-width: calc((100vw - var(--table-size)) / 2 - 28px);
+    padding: 8px 12px;
+    font-size: 0.86rem;
+  }
+}
+
+@media (max-width: 1320px) and (max-height: 1020px) {
+  .player-station__info {
+    width: 124px;
+  }
+
+  .player-station--top {
+    right: 6px;
+  }
+}
+
+/* Short laptop windows: tighten the room lobby and let it scroll instead of
+   clipping. The 731px-tall room card fits 1366×768, but not 1366×650. */
+@media (max-width: 1440px), (max-height: 820px) {
+  .lobby-screen {
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  .lobby-card {
+    margin: auto;
+  }
+
+  .lobby-card--room {
+    gap: 10px;
+    padding: 18px 22px;
+  }
+
+  .lobby-card--room .lobby-card__title {
+    font-size: 1.75rem;
+  }
+
+  .lobby-card--room .lobby-card__subtitle {
+    margin-top: -6px;
+    font-size: 0.9rem;
+  }
+
+  .lobby-card--room .lobby-guide-btn {
+    padding: 5px 12px;
+    font-size: 0.82rem;
+  }
+
+  .lobby-room-head {
+    padding-bottom: 8px;
+  }
+
+  .roster-picker {
+    gap: 8px;
+    padding: 10px 12px;
+  }
+
+  .roster-picker__grid {
+    gap: 8px;
+  }
+
+  .roster-picker__seat {
+    gap: 5px;
+    padding: 9px 8px;
+  }
+
+  .roster-picker__identity {
+    min-height: 66px;
+    gap: 8px;
+  }
+
+  .roster-picker__identity .saki-card {
+    --card-w: 46px;
+  }
+
+  .roster-picker__character {
+    font-size: 0.88rem;
+  }
+
+  .roster-picker__power {
+    font-size: 0.76rem;
+  }
+
+  .roster-picker__select {
+    min-height: 32px;
+    padding: 4px 6px;
+    font-size: 0.78rem;
+  }
+
+  .roster-picker__summary {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.76rem;
+    line-height: 1.4;
+  }
+
+  .roster-picker__hint {
+    font-size: 0.8rem;
+  }
+
+  .lobby-room-actions__start {
+    padding: 10px;
+    font-size: 0.92rem;
+  }
+}

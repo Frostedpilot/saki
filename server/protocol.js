@@ -309,6 +309,12 @@ function parseClientMessage(text) {
     case 'SelectPowerTier':
       return { ok: true, kind, tier: typeof payload.tier === 'number' ? payload.tier : 0 };
     case 'UsePower': {
+      // Kuro's send carries a tile + target; passive activation powers such as
+      // Myeonghwa's Windsong need neither and send { UsePower: {} }.
+      if (payload.tile === undefined || payload.tile === null) {
+        if (payload.target !== undefined && payload.target !== null) return { ok: false };
+        return { ok: true, kind, tile: null, target: undefined };
+      }
       let tile = payload.tile;
       if (tile && typeof tile === 'object') tile = tileToSaki(tile);
       if (typeof tile !== 'string' || !tile) return { ok: false };

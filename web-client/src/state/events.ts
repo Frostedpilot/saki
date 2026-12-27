@@ -24,6 +24,7 @@ import {
   getPowerShortName,
   humanizePowerEventType,
 } from '../components/powers-guide';
+import { playPowerSfx } from '../audio/power-sfx';
 
 export function applyGameEvent(store: GameStore, ev: any): void {
   if ('GameStarted' in ev) {
@@ -524,6 +525,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     if (store.powers[seat]) {
       store.powers[seat].active = true;
     }
+    playPowerSfx(pa.event_type);
     store.showCutin(`⚡ ${eventName}`, `${charName} · ${powerName} · ${tierLabel}`);
     store.addLog('power', `⚡ ${charName} (${kind}) activated ${eventName} — ${tierLabel}.`);
     store.notify();

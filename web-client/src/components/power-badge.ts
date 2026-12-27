@@ -22,6 +22,7 @@ export function renderPowerBadge(
     isYou?: boolean;
     onSelectTier?: (_tier: number) => void;
     onUsePower?: (_tile: string, _target: number) => void;
+    onActivatePower?: () => void;
     doraChoices?: string[];
     targetChoices?: Array<{ seat: number; label: string }>;
   }
@@ -34,6 +35,7 @@ export function renderPowerBadge(
   const isYou = !!opts?.isYou;
   const onSelectTier = opts?.onSelectTier;
   const onUsePower = opts?.onUsePower;
+  const onActivatePower = opts?.onActivatePower;
   const doraChoices = opts?.doraChoices || [];
   const targetChoices = opts?.targetChoices || [];
   const activeClass = state.active ? 'power-badge--active' : '';
@@ -119,6 +121,21 @@ export function renderPowerBadge(
               `
             : ''
         }
+        ${
+          isYou && power === 'myeonghwa' && state.activationAvailable && onActivatePower
+            ? html`
+                <div class="power-badge__activation">
+                  <button
+                    class="power-badge__activation-btn"
+                    title="Sing (Windsong): once per hanchan, boost improving and winning draws for this round"
+                    @click=${() => onActivatePower()}
+                  >
+                    🎵 Sing — luck boost this round
+                  </button>
+                </div>
+              `
+            : ''
+        }
       </div>
     `;
   }
@@ -194,7 +211,9 @@ export function renderPowerBadge(
                       title="${effectTitle}"
                       @click=${() => onSelectTier(isArmed ? 0 : t.tier)}
                     >
-                      <span class="power-badge__tier-id">T${t.tier} · ${t.cost} Flow</span>
+                      <span class="power-badge__tier-id"
+                        >T${t.tier} · ${t.cost}<span class="power-badge__tier-flow"> Flow</span></span
+                      >
                       <span class="power-badge__tier-title">${t.name}</span>
                     </button>
                   `;

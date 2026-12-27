@@ -94,6 +94,12 @@ describe('GameStore initial state', () => {
     expect(socket.sentRaw).toContainEqual({ UsePower: { tile: '0m', target: 2 } });
   });
 
+  test('usePower with no arguments sends an activation-only UsePower for Windsong', () => {
+    const { store, socket } = makeStore();
+    store.usePower();
+    expect(socket.sentRaw).toContainEqual({ UsePower: {} });
+  });
+
   test('SuperpowerIndicator records activation_available for normal powers', () => {
     const { store, socket } = makeStore();
     socket.emit({
