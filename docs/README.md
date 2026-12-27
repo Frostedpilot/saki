@@ -1,82 +1,83 @@
 # Documentation index
 
-Saki's docs predate the code in places. This page exists so you know **which document
-to believe** before you read the wrong one.
+Saki's documentation is organized by purpose under `docs/` so you always know **where a
+doc lives** and **which document to believe** when two disagree. For the full
+documentation and planning workflow, see
+[`guides/documenting.md`](guides/documenting.md).
+
+## Folder map
+
+| Folder | Contents |
+| --- | --- |
+| [`repo/`](repo/README.md) | Core technical specs: architecture, engine design & implementation, protocol v6, turn-loop merge, known issues, provenance |
+| [`characters/`](characters/README.md) | Canonical per-character power specs (`01_`–`13_`, matching `engine/powers/rosters/`) |
+| [`guides/`](guides/README.md) | Actionable how-to guides: documentation workflow, local development, coding conventions |
+| [`plans/`](plans/README.md) | Active implementation plans for delegation to subagents |
+| [`completed-plans/`](completed-plans/README.md) | Archived plans moved here after completion and verification |
+| [`artifacts/`](artifacts/README.md) | Point-in-time reports, audits, benchmarks, diagrams, and playtest logs |
+| [`references/`](references/README.md) | Non-implementation references: full design-intent power catalog, franchise lore, upstream reference notes |
+
+---
 
 ## Authority order
 
 When two documents disagree, resolve it in this order:
 
 1. **The code.** Then the test that pins it.
-2. **`docs/characters/NN_*.md`** — per-character specs. These are the most carefully
-   maintained and they match the roster constants in `engine/powers/rosters/`.
-3. **`docs/architecture-comparison.md`** §5 "Implementation status" — records which
-   planned fixes actually landed.
-4. **`docs/engine-implementation.md`**, **`docs/engine-design.md`** — good prose, but
-   many `file:line` citations and several numbers are stale.
-5. **`docs/abilities.md`** — **design intent, not current behaviour.** Multiple
-   mechanics here were redesigned; the pre-redesign numbers remain.
+2. **[`characters/NN_*.md`](characters/README.md)** — per-character specs. Most carefully
+   maintained; match the roster constants in `engine/powers/rosters/`.
+3. **[`repo/`](repo/README.md)** — architecture, protocol, engine design/implementation,
+   and `known-issues.md`.
+4. **[`guides/`](guides/README.md)** — setup, conventions, and documentation rules.
+5. **[`references/abilities.md`](references/abilities.md)** — **design intent, not
+   current behaviour** for unimplemented characters.
 
 ---
 
-## Core documents
+## Quick links
 
-| Doc | Lines | Authority | Notes |
-| --- | --- | --- | --- |
-| [`../README.md`](../README.md) | — | current | Quick start, layout, rules-variant table |
-| [`development.md`](development.md) | — | current | Setup, run, test matrix, env vars, troubleshooting |
-| [`protocol.md`](protocol.md) | — | current | Protocol v6 wire contract |
-| [`conventions.md`](conventions.md) | — | current | Code style, module boundaries, how to add a character |
-| [`known-issues.md`](known-issues.md) | — | current | Structural fragility register + doc rot |
-| [`provenance.md`](provenance.md) | — | current | The pinned upstream build of the prebuilt WASM client, and the third-party art whose source is still unknown |
-| [`engine-implementation.md`](engine-implementation.md) | 384 | mostly current | How a game runs end to end. **`file:line` citations are 30–100 lines stale.** |
-| [`engine-design.md`](engine-design.md) | 269 | design | The 6 primitives, Flow economy, lifecycle. Some numbers and the roster tree are wrong. |
-| [`architecture-comparison.md`](architecture-comparison.md) | 127 | current | Ours vs upstream `riichi_advanced`. Best-maintained doc here. |
-
-## Character documents
+### Core repository documents ([`repo/`](repo/README.md))
 
 | Doc | Authority | Notes |
 | --- | --- | --- |
-| [`characters/README.md`](characters/README.md) | index | Spec template. Lists 10 of the 12 shipped powers — `saki-normal` and `yuu` (Achiga) have no spec. |
-| [`characters/01_saki_miyanaga.md`](characters/01_saki_miyanaga.md) | canonical | Saki Miyanaga — matches `rosters/kiyosumi.js` |
-| [`characters/02_nodoka_haramura.md`](characters/02_nodoka_haramura.md) | canonical | Nodoka Haramura — matches `rosters/nodoka.js` |
-| [`characters/03_yuuki_kataoka.md`](characters/03_yuuki_kataoka.md) | canonical | Yuuki Kataoka — matches `rosters/yuuki.js` |
-| [`characters/04_mako_someya.md`](characters/04_mako_someya.md) | canonical | Mako Someya — matches `rosters/mako.js` |
-| [`characters/05_hisa_takei.md`](characters/05_hisa_takei.md) | canonical | Hisa Takei — matches `rosters/hisa.js` |
-| [`characters/06_koromo_amae.md`](characters/06_koromo_amae.md) | canonical | Koromo Amae — matches `rosters/koromo.js` |
-| [`characters/07_kuro_matsumi.md`](characters/07_kuro_matsumi.md) | canonical | Kuro Matsumi — matches `rosters/kuro.js` |
-| [`characters/08_yuuki_kataoka_normal.md`](characters/08_yuuki_kataoka_normal.md) | canonical | Yuuki Kataoka (normal-type First Dealer) — matches `rosters/yuuki-normal.js` |
-| [`characters/09_takami_shibuya.md`](characters/09_takami_shibuya.md) | canonical | Takami Shibuya — matches `rosters/takami.js` |
-| [`characters/10_koromo_amae_normal.md`](characters/10_koromo_amae_normal.md) | canonical | Koromo Amae (normal-type Lunar Clock) — matches `rosters/koromo-normal.js` |
+| [`../README.md`](../README.md) | current | Quick start, layout, rules-variant table |
+| [`repo/protocol.md`](repo/protocol.md) | current | Protocol v6 wire contract |
+| [`repo/known-issues.md`](repo/known-issues.md) | current | Structural fragility register + doc rot |
+| [`repo/provenance.md`](repo/provenance.md) | current | Pinned upstream WASM build + third-party art provenance |
+| [`repo/turn-loop-merge.md`](repo/turn-loop-merge.md) | current | Shared `hand-driver` / `turn-core` / `match-flow` boundary |
+| [`repo/architecture-comparison.md`](repo/architecture-comparison.md) | current | Ours vs upstream `riichi_advanced` + phase status |
+| [`repo/engine-implementation.md`](repo/engine-implementation.md) | current | How a game runs end to end (server parity synced: aborts, chombo, oka/uma) |
+| [`repo/engine-design.md`](repo/engine-design.md) | design | The 6 primitives, Flow economy, lifecycle |
 
-**Undocumented implementations.** Two shipped powers have no spec at all:
-
-| Module | Power | What it is |
-| --- | --- | --- |
-| `engine/powers/rosters/saki-normal.js` | `saki-normal` | Saki's *normal-type* variant — "Ridge Bias / Ridge Resonance": always-on passive, no Flow gauge (`KAN_BIAS_WEIGHT = 4.0`, `TENPAI_KAN_BIAS_WEIGHT = 30.0`) |
-| `engine/powers/rosters/achiga.js` | `yuu` | Yuu Matsumi (Achiga Girls Academy) — normal-type passive, Manzu + Chun bias |
-
-## Reference documents
+### Guides ([`guides/`](guides/README.md))
 
 | Doc | Notes |
 | --- | --- |
-| [`abilities.md`](abilities.md) | All ~28 documented characters — 12 implemented, ~18 design intent. Numbers now reconciled with the specs. |
-| [`saki-characters.md`](saki-characters.md) | Franchise lore and full cast. Not an implementation doc. |
-| [`reference-riichi-advanced.md`](reference-riichi-advanced.md) | Notes on the upstream Elixir/Rust/Z3 engine. **All ~60 cited paths live under `reference/`, which is gitignored and absent from a fresh clone.** |
+| [`guides/documenting.md`](guides/documenting.md) | Folder rules, authority order, planning & archiving workflow |
+| [`guides/development.md`](guides/development.md) | Setup, run flags, test matrix, env vars, troubleshooting |
+| [`guides/conventions.md`](guides/conventions.md) | Code style, module boundaries, adding a character, commits |
 
+### Character documents ([`characters/`](characters/README.md))
+
+All 13 shipped powers have canonical specs (`01_saki_miyanaga.md` through
+`13_yuu_matsumi.md`), including `12_saki_miyanaga_normal.md` for `saki-normal`
+and `13_yuu_matsumi.md` for `yuu` (Yuu Matsumi, `engine/powers/rosters/achiga.js`).
+
+### Reference documents ([`references/`](references/README.md))
+
+| Doc | Notes |
+| --- | --- |
+| [`references/abilities.md`](references/abilities.md) | Full cast catalog — 13 implemented, ~18 design intent |
+| [`references/saki-characters.md`](references/saki-characters.md) | Franchise lore and full cast (not an implementation doc) |
+| [`references/reference-riichi-advanced.md`](references/reference-riichi-advanced.md) | Notes on the upstream Elixir/Rust/Z3 engine (cites gitignored `reference/`) |
 
 ---
 
 ## Reconciled: `abilities.md` vs the character specs
 
 The character specs describe a post-redesign pass that `abilities.md` originally missed.
-**This has now been reconciled** — `abilities.md` carries the spec values, each
-implemented character links its canonical source, and redesigned tiers note what they
-replaced.
-
-The table is kept as a record of what changed. If you find a discrepancy between
-`abilities.md` and a spec, **the spec still wins** — treat it as a new bug and fix
-`abilities.md`.
+If you find a discrepancy between `abilities.md` and a spec, **the spec still wins** —
+treat it as a bug and fix `abilities.md`.
 
 | Mechanic | Was (pre-redesign) | Now — spec + code |
 | --- | --- | --- |
@@ -102,19 +103,3 @@ The table is kept as a record of what changed. If you find a discrepancy between
 | Mako — flow ramp | +15%/turn from T7 | **+2.5% at T7, +0.5%/turn** (`04`) |
 | Mako — Spectacle Removal | −15% def / +30% read | **−10% def / +35% read** (`04`) |
 | Yuu Matsumi | "Thermal Affinity" | **"Hot Dams"** (Manzu + Chun), `MANZU_CHUN_BIAS = 2.0` (`achiga.js`) |
-
-`abilities.md` also documents ~28 characters against 12 roster modules. It now carries a
-banner separating the two, and unimplemented entries with missing values are marked
-`[unspecified]` rather than left as broken sentences.
-
----
-
-## Conventions used by these docs
-
-- `path/to/file.js` — a real path in this repo. If it is prefixed `reference/`, it only
-  exists if you cloned the upstream engine yourself, and citations there are unverified.
-- **Cite symbols, not line numbers.** Every `file:line` citation that existed here went
-  stale the moment code moved; prefer `` `table.js` `resolveCallWindow` ``. The
-  `file:line` remaining in `known-issues.md` is quoting the old text on purpose.
-- Anything marked **[OPEN]** or ⚠️ in `known-issues.md` should not be trusted without
-  checking the code. Part B is fully resolved; Part A (structural fragility) is not.

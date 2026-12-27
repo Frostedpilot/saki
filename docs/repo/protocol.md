@@ -75,10 +75,13 @@ client -> {"Hello":{"display_name":"tungv","protocol_version":6}}
 server -> {"Welcome":{"session_token":"tok_…","protocol_version":6}}
 ```
 
-`Hello` is answered unconditionally. **The server does not validate
-`protocol_version`** — a mismatched client is accepted and then misbehaves rather than
-being rejected with an `Error`. `session_token` is generated per-connection and is not
-used for reconnection (there is no reconnection support).
+`Hello` is validated in `server/index.js` before a `Welcome` is sent. An explicit
+`protocol_version` that is not `PROTOCOL_VERSION` (6) is rejected with
+`Error { code: 'VersionMismatch', message: ... }` and no `Welcome` is sent; the check
+is `!==`, so only the numeric version 6 passes. `protocol_version` is optional —
+omitting it (or sending `null`) is accepted, per the protocol. `session_token` is
+generated per-connection and is not used for reconnection: the server has no session
+resume (KI-26 in [`known-issues.md`](known-issues.md#ki-26)).
 
 ---
 
@@ -93,7 +96,7 @@ type ClientMessage =
   | { SetCpuConfigs: { cpu_configs: Array<{ level: string; personality: string }> } }
   | { SetPowers: { power_seats: string[] } }
   | { SelectPowerTier: { tier: number } }
-  | { UsePower: { tile: string | ProtocolTile; target: number } }
+  | { UsePower: { tile?: string | ProtocolTile; target?: number } }
   | { StartGame: Record<string, unknown> }
   | { Action: ClientAction }
   | 'ReadyNextRound'
@@ -118,11 +121,14 @@ type ClientAction =
 routed to the room even inside an `Action`, before `submitAction`.
 
 `UsePower` is the top-level one-shot activation channel for normal-type powers
-(currently Kuro Matsumi's Dora Send). `tile` is a saki tile string (`"0m"`,
-`"5p"`, …) or a protocol tile object; `target` is an opponent seat index 0–3.
+(Kuro Matsumi's Dora Send and Myeonghwa Choe's Windsong). For Kuro, `tile` is a
+saki tile string (`"0m"`, `"5p"`, …) or a protocol tile object and `target` is an
+opponent seat index 0–3. For activation-only powers such as Myeonghwa, send
+`{ UsePower: {} }` (a payload with `target` but no `tile` is still rejected).
 The server replies with `Error { code: 'InvalidAction', message: <reason> }`
-when the power is disabled/used, the target is invalid or reserved, or no live
-copy of that dora exists; success broadcasts `PowerActivated`.
+when the power is disabled/used, the target is invalid or reserved, no live
+copy of that dora exists, or the round is between hands; success broadcasts
+`PowerActivated` (`event_type: 'DORA_SEND'` or `'WINDSONG'`).
 
 ### Room rules and seat constraints
 
@@ -141,8 +147,10 @@ Enforced in `server/index.js`; violations return `{ Error: { code, message } }`:
 
 `SetPowers` must arrive **before** `StartGame` — the roster is assigned at game
 creation. `power_seats` is a 4-element array of roster keys
-(`saki`, `saki-normal`, `hisa`, `koromo`, `yuuki`, `yuuki-normal`, `mako`, `nodoka`, `yuu`, `kuro`, `takami`, `none`),
-positionally mapped to seats 0–3. The room pre-fills it with
+(`saki`, `saki-normal`, `koromo`, `koromo-normal`, `hisa`, `yuuki`, `yuuki-normal`, `mako`, `nodoka`, `yuu`, `kuro`, `takami`, `myeonghwa`, `none`),
+positionally mapped to seats 0–3. The accepted set is the `ROSTERS` registry in
+`server/rosters.js` plus `none` (a blank or missing entry also means `none`); an unknown
+key is replaced with `none` and reported with `InvalidPower`. The room pre-fills it with
 `['saki','nodoka','koromo','yuuki']` unless `SAKI_POWER_SEATS` overrides it.
 
 ---
@@ -188,7 +196,7 @@ interface SuperpowerIndicatorEvent {
   power: string;
   active: boolean;
   type?: 'flow' | 'normal';        // power economy class
-  gauge?: number | null;           // 0..100 Flow, or null for normal-type
+  gauge?: number | null;           // 0..100 percentage of the 0..150 Flow gauge, or null for normal-type
   description?: string;
   armed_tier?: number;             // 0 = unarmed
   available_tiers?: Array<{
@@ -196,13 +204,18 @@ interface SuperpowerIndicatorEvent {
     canAfford: boolean; canActivate: boolean;
   }>;
   status?: string;                 // roster HUD status line
-  activation_available?: boolean;  // normal-type one-shot power ready (Kuro)
+  activation_available?: boolean;  // normal-type one-shot power ready (Kuro / Myeonghwa)
 }
 ```
 
-Two power types, distinguished by `type` (`docs/abilities.md` has the full rules):
+Two power types, distinguished by `type` (`docs/references/abilities.md` has the full rules):
 
-- **`flow`** — Gauge economy. Tiers cost `25 / 50 / 100 / 150` Flow. `gauge` is a number.
+- **`flow`** — Gauge economy. The raw Flow gauge runs `0..150`; tier costs are raw Flow
+  (`25 / 50 / 100 / 150`), and `description` shows the raw value (e.g. `Flow: 50 / 150`).
+  The wire `gauge` field is an integer **percentage 0..100**: `server/table-powers.js`
+  sends `round(flow / 150 * 100)` (so Flow 50 shows as `gauge: 33`). The client treats
+  it as a percentage (`web-client/src/components/power-badge.ts` clamps it to 0..100
+  and compares tiers via `gauge >= round(cost / 150 * 100)`); it is not raw Flow.
 - **`normal`** — always-on passive. No gauge, no tiers. **`gauge` is `null`** and the
   client renders a dashed `PASSIVE` pill instead of a meter
   (`web-client/src/components/power-badge.ts`).

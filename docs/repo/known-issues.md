@@ -121,7 +121,7 @@ the draw model, character powers and the settlement shape remain front-end-speci
 | | Offline — `engine/game.js` | Network — `engine/core.js` + `server/table.js` |
 | --- | --- | --- |
 | Wall | pre-shuffled array, `wall.pop()` | `DynamicPool` weighted sampling |
-| Length | tonpuusen or hanchan (`--kyoku`) | tonpuusen only |
+| Length | tonpuusen or hanchan (`--kyoku`) | **Hanchan only**, 8 rounds |
 | Abortive draws | **all five on** | **all five on** (was off — see [KI-25](#ki-25)) |
 | Nagashi mangan, oka/uma | yes | nagashi yes (shared payout); oka/uma is client-side standings over raw wire scores |
 | Character powers | **inline `powerDraw()`, not the roster framework** | full `PowerDispatcher` + `rosters/` |
@@ -206,7 +206,7 @@ like one task and is not:
   while the CLI reads stdin, so the adapters cannot collapse further without
   pretending one is the other. The exact boundary and the remaining intentional
   divergences (powers, draw model, kyuushu prompt) are in
-  [`docs/turn-loop-merge.md`](turn-loop-merge.md).
+  [`docs/repo/turn-loop-merge.md`](turn-loop-merge.md).
 - **Abortive draws.** Both front-ends implement all five (see [KI-25](#ki-25)) and gate
   them through the shared `match-flow.js abortEnabled` switch; `Table`'s kyuushu path keeps
   one documented limitation (no deal-time prompt, so a human 9-kind hand auto-plays on).
@@ -307,7 +307,7 @@ roster. The Flow gauge, tiers, `PowerDispatcher`, `dynamicPool` reservations and
 - **Commit messages: ✅ convention recorded.** Subjects use `feat:` / `fix:` / `docs:` /
   `test:` / `refactor:` / `chore:` (or an audit id), one logical change per commit, and
   no rewriting of published history — see
-  [`conventions.md` §9](conventions.md#commits-and-prs). Enforcement is social, not a
+  [`conventions.md` §9](../guides/conventions.md#9-commits-and-prs). Enforcement is social, not a
   commit hook: a hook is easy to bypass and adds a dependency for
   little value at this team size.
 
@@ -474,11 +474,11 @@ stays offline-only (the wire carries raw scores).
 
 ---
 
-## <a id="ki-24"></a>KI-24 ✅ FIXED — `docs/development.md` was overwritten with the whole known-issues register
+## <a id="ki-24"></a>KI-24 ✅ FIXED — `docs/guides/development.md` was overwritten with the whole known-issues register
 
 Not found by inspection: found by noticing that a documentation edit reported success
-against text that should not have been in that file. `docs/development.md` had been
-replaced, wholesale, with a copy of `docs/known-issues.md` — same title, same 22 sections,
+against text that should not have been in that file. `docs/guides/development.md` had been
+replaced, wholesale, with a copy of `docs/repo/known-issues.md` — same title, same 22 sections,
 1 113 lines instead of 290.
 
 **How it hid.** Every link into `development.md` still resolved, `npm run links` was
@@ -1214,7 +1214,7 @@ The server side is unchanged — resume is still genuinely unsupported, now hone
 
 ---
 
-## <a id="ki-25"></a>KI-25 ⏳ DEFERRED — reconnect resume is still unsupported
+## <a id="ki-26"></a>KI-26 ⏳ DEFERRED — reconnect resume is still unsupported
 
 **Status:** deliberately deferred while the power gaps are finished. The client
 now fails honestly (KI-10), but a dropped connection still ends the session.
@@ -1284,7 +1284,7 @@ fact: 313 tests still pass, and 0 dead relative links across all 21 markdown fil
 
 > **Convention adopted:** cite **symbols, not line numbers**. A `file.js:123`
 > citation rots the next time anyone edits above it, which is how every item in this
-> section happened. See [`conventions.md`](conventions.md#8-things-not-to-do).
+> section happened. See [`conventions.md`](../guides/conventions.md#8-things-not-to-do).
 
 ## <a id="dr-01"></a>DR-01 ✅ FIXED — ~40 stale `file:line` citations
 
@@ -1426,8 +1426,8 @@ are actually cited.
 | "bundle size is ~250 kB total" | `web-client/README.md` | Per-asset table: ~280 kB JS, ~46 kB CSS, **~23 MB** PNG, with a note to budget for the sprite sheet |
 | "**production-ready** technical implementation specifications" | `docs/characters/README.md` | Reframed as **design specifications** with illustrative pseudo-code, plus an explicit note that `saki-normal` and `yuu` have no spec |
 | "50+ Saki cast" fully combinable | `engine-design.md` | Marked aspirational with real 8-of-28 coverage |
-| Undocumented env vars | — | `PORT`, `SAKI_POWER_SEATS`, `BOT_DELAY_MS`, `NODE_ENV`, `SAKI_RIICHI_FORCE`, `SAKI_SEED` now in both `docs/development.md` and `server/README.md` |
-| `run_server.sh` / `run_server.bat` referenced by nothing | — | Documented in the root README, `docs/development.md` §3, and `web-client/README.md` |
+| Undocumented env vars | — | `PORT`, `SAKI_POWER_SEATS`, `BOT_DELAY_MS`, `NODE_ENV`, `SAKI_RIICHI_FORCE`, `SAKI_SEED` now in both `docs/guides/development.md` and `server/README.md` |
+| `run_server.sh` / `run_server.bat` referenced by nothing | — | Documented in the root README, `docs/guides/development.md` §3, and `web-client/README.md` |
 | "two clients, one server" | — | Both READMEs now explain `web-client/` vs the vendored WASM client in `server/public/` |
 | Reconnect listed as "excluded" but attempted by the client | — | `server/README.md` now carries the reconnect caveat and the stale-store symptom |
 
@@ -1586,7 +1586,7 @@ double-counted with `deadFrom = 0` and conserved with `deadFrom = 1`). Verified 
 ## <a id="a-17"></a>A-17 🟠 FIXED — the documented lifecycle hooks ran nowhere
 
 `engine/powers/index.js` dispatches `onPreDeal` / `onWallSetup`, `engine/tests/powers.test.js`
-covered them, and [`conventions.md`](conventions.md) documents them as pre-hand phases 0 and
+covered them, and [`conventions.md`](../guides/conventions.md) documents them as pre-hand phases 0 and
 1 — but neither `engine/game.js` nor `server/table.js` ever called them, and no shipped
 roster implements them. A power author following the docs would have written a hook that
 never ran.
@@ -1600,19 +1600,26 @@ all-seats, and a throwing hook).
 
 ## <a id="a-18"></a>A-18 🟡 FIXED — `getTurnClock` / `TurnTimer` were dead end-to-end
 
-The dispatcher exposes `getTurnClock(seat, state)` (default 10 s), `server/protocol.js` has
-`turnTimer(seconds)`, and `web-client/src/net/protocol-types.ts` types `TurnTimer` — but the
-server never sent it and the client had no handler. There was no turn clock anywhere, so the
-hook's contract was unenforced and the event unreachable.
+The dispatcher exposes `getTurnClock(seat, state)` (raw fallback 10 s), `server/protocol.js`
+has `turnTimer(seconds, extraSeconds)`, and `web-client/src/net/protocol-types.ts` types
+`TurnTimer` — but the server never sent it and the client had no handler. There was no turn
+clock anywhere, so the hook's contract was unenforced and the event unreachable.
 
-Fixed: `Table.playTurn` sends `P.turnTimer(clock)` to the acting human when the turn opens,
-where `clock` is `Table.turnClockFor(seat)` — the hook value, sanitised to a positive integer
-with a 10 s fallback. The client arms a countdown, renders it in the turn pill
-(`${store.turnClockRemaining}s`), and **tsumogiris at zero**; a call window is left alone,
-because auto-passing could decline a win. Enforcement is client-side (advisory): there is no
-server timeout, so a client that ignores the timer simply keeps its turn. Pinned by
-`turn clock` in `web-client/src/state/store.test.ts`, `turnClockFor` in
-`server/test/validation.test.js`, and the E2E's `TurnTimer` count.
+Fixed: `Table.playTurn` sends `P.turnTimer(this.turnClockFor(seat), RULES.roundExtraSeconds)`
+to the acting human when the turn opens. `Table.turnClockFor(seat)` starts from the shared
+`RULES.turnSeconds` base (**5 s**), asks every seat's `getTurnClock` hook and takes the
+shortest positive value (so a power may shorten the clock, e.g. Hisa's 4 s pressure, but
+cannot lengthen it past the base); fractional values are floored and junk or missing values
+fall back to the 5 s base. The wire `TurnTimer` therefore carries `seconds` (the effective
+base, default **5 s**) plus `extra_seconds: 20` (`RULES.roundExtraSeconds`), a 20 s time bank
+for the entire hand/round — not a 10 s default. The client arms a countdown, renders it in
+the turn pill (`${store.turnClockRemaining}s`), counts the per-turn base down first and then
+draws from the round bank (reset on the next hand), and **tsumogiris at zero**; a call
+window is left alone, because auto-passing could decline a win. Enforcement is client-side
+(advisory): there is no server timeout, so a client that ignores the timer simply keeps its
+turn. Pinned by `turn clock` in `web-client/src/state/store.test.ts`, `turnClockFor` in
+`server/test/validation.test.js` (5 s default, hooks cannot lengthen, fractions floor, junk
+falls back to 5), and the E2E's `TurnTimer` count.
 
 ## <a id="a-19"></a>A-19 ⚪ FIXED — `replay.js` verified draws and discards but skipped calls
 
@@ -1636,10 +1643,14 @@ regexes or skip rules would let dead links through unnoticed. It was the only so
 
 Fixed: the scan is extracted into an exported `checkLinks(root)` (the CLI keeps its
 print-and-exit behavior and only runs when invoked directly), and
-`scripts/check-links.test.mjs` drives it against fixture trees — dead vs live links, the
-skip list, parent-relative resolution, anchor stripping, duplicate titles — plus one test
-that runs it against this repository for real. Wired in as `npm run test:scripts` (root
-`test` and CI).
+`scripts/check-links.test.mjs` drives it against fixture trees — dead vs live file links,
+the skip list, parent-relative resolution, duplicate titles and, after the 2026-12 anchor
+hardening, local `#fragment` validation (GitHub-style heading slugs, explicit `id`/
+`<a id>` anchors, URL-encoded and intra-file fragments), duplicate explicit-anchor
+detection within a file, and code masking so fenced blocks, inline code and HTML
+comments are not read as anchors. It also runs the checker against this repository for
+real. Wired in as `npm run test:scripts` (19 tests: 16 for `check-links.mjs`, 3 for
+`verify-journal.mjs`; root `test` and CI).
 
 ---
 
@@ -1685,7 +1696,7 @@ Docs are consistent and CI is green. These are the remaining **code** items:
 | 32 | ~~KI-04 increment: share the win-settlement arithmetic (`winPayments`) in `match-flow.js`~~ | ✅ done | KI-04 |
 | 33 | ~~KI-04: make the abort switches live (`match-flow.js abortEnabled`), so `RULES.aborts` / `RULES.serverAborts` gate the five detections on both front-ends~~ | ✅ done | KI-04 |
 | 34 | ~~KI-04 increment: share the dead-wall indicator layout (`match-flow.js doraIndicatorSlots`), replacing the `4 + kanCount * 2` / `5 + kanCount * 2` stride copied into both loops~~ | ✅ done | KI-04 |
-| 35 | ~~KI-04: make the remaining numeric config live (`canRiichi` → `RULES.riichiValue`/`minWallForRiichi`; both loops → `RULES.maxKan`/`rinshanSlots`), align rinshan temp-furiten, and record the turn-loop boundary in `docs/turn-loop-merge.md`~~ | ✅ done | KI-04 |
+| 35 | ~~KI-04: make the remaining numeric config live (`canRiichi` → `RULES.riichiValue`/`minWallForRiichi`; both loops → `RULES.maxKan`/`rinshanSlots`), align rinshan temp-furiten, and record the turn-loop boundary in `docs/repo/turn-loop-merge.md`~~ | ✅ done | KI-04 |
 | 36 | ~~KI-04: canonical `match-flow.js handOutcome` (win/abort/chombo/exhaustive, including nagashi dealer repeat); route the offline settlement through it and make `postHandFlow` delegate, so both front-ends share one transition policy~~ | ✅ done | KI-04 |
 | 37 | ~~KI-04: unify first-lap abort ordering — suufon-renda is checked after the call window on both front-ends (a call on the 4th discard voids it), and `callsMade === 0` keeps a stale accumulator from firing later~~ | ✅ done | KI-04 |
 | 38 | ~~KI-04: chombo-as-penalty on the server — allow the wait-changing ankan after riichi, warn the offender, settle the shared mangan penalty + replay (`chomboHand`); kakan-in-riichi stays refused~~ | ✅ done | KI-04, KI-15 |
@@ -1696,7 +1707,7 @@ Docs are consistent and CI is green. These are the remaining **code** items:
 | 43 | ~~KI-04 phase 4b: share the per-turn skeleton — `hand-driver.playTurn` owns draw → tsumo/kan/riichi/discard → call window; `Table.playTurn` is now a thin adapter, and the server's diagnostic/power hooks moved behind it~~ | ✅ done | KI-04 |
 | 44 | ~~KI-04 phase 4c: wire the CLI onto the shared hand loop — `game.js` wraps its turn body in `cliPlayTurn` and calls `hand-driver.playHand`, so both front-ends use the same hand-level adapter contract~~ | ✅ done | KI-04 |
 | 45 | ~~KI-04 phase 4d: port the CLI per-turn body onto `hand-driver.playTurn` — `game.js` implements the adapter surface (draw, scoring, turn action, kan, discard, call window), so both front-ends share the full turn skeleton; the CLI output is byte-identical across seeds~~ | ✅ done | KI-04 |
-| 46 | ~~KI-04 phase 5: retire the stale "two inline loops" prose in `game.js`, `docs/turn-loop-merge.md`, `docs/conventions.md` and `docs/architecture-comparison.md`; close the issue~~ | ✅ done | KI-04 |
+| 46 | ~~KI-04 phase 5: retire the stale "two inline loops" prose in `game.js`, `docs/repo/turn-loop-merge.md`, `docs/guides/conventions.md` and `docs/repo/architecture-comparison.md`; close the issue~~ | ✅ done | KI-04 |
 | 47 | ~~KI-11: extract the 48-check rule selftest to `engine/selftest.js`; `game.js` becomes the entry point and CLI adapter only~~ | ✅ done | KI-11 |
 | 48 | ~~KI-11: extract the server power subsystem to `server/table-powers.js` and the defensive hook policy to `server/hook-utils.js`~~ | ✅ done | KI-11 |
 | 49 | ~~KI-11: extract the server call window to `server/table-calls.js` and the phase names to `server/phases.js`; re-pin the parity guards~~ | ✅ done | KI-11 |

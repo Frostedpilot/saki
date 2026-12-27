@@ -153,4 +153,4 @@ is wrong, fix that rule in `turn-core` / `hand-driver` / `match-flow` rather tha
 adapter — the parity guards in `engine/tests/rules-config-parity.test.js` and the
 `hand-driver` tests protect that boundary.
 
-See also: [KI-04](known-issues.md#ki-04), [conventions §4.3](conventions.md).
+See also: [KI-04](known-issues.md#ki-04), [conventions §4.3](../guides/conventions.md).

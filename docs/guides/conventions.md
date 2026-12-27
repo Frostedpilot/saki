@@ -1,8 +1,10 @@
 # Code conventions
 
-There is **no linter, formatter, `.editorconfig`, or `CONTRIBUTING.md`** in this repo —
-the rules below were reverse-engineered from the existing code so that new code looks
-like old code. Nothing here is enforced by tooling.
+The repo carries **ESLint** (`eslint.config.mjs`, `npm run lint`), **Prettier**
+(`.prettierrc`, `npm run format:check`) and an **`.editorconfig`**; `npm run check` runs
+both alongside the tests and link check. The rules below cover what those tools cannot
+check — module boundaries, hook contracts and documentation practice — and were
+reverse-engineered from the existing code so that new code looks like old code.
 
 ---
 
@@ -20,9 +22,9 @@ run directly on Node.
 
 ### `'use strict'`
 
-Present at the top of every file in `server/` (`index.js`, `room.js`, `table.js`,
-`table-calls.js`, `table-powers.js`, `hook-utils.js`, `phases.js`, `protocol.js`,
-`helpers.js`, `yaku-map.js`) and in `engine/rules-config.js`, but **not** consistently
+Present at the top of the `server/` modules (`index.js`, `room.js`, `table.js`,
+`table-calls.js`, `table-powers.js`, `rosters.js`, `hook-utils.js`, `phases.js`,
+`protocol.js`, `static.js`, `yaku-map.js`) and in `engine/rules-config.js`, but **not** consistently
 in `engine/` (`game.js`, `core.js`, `tiles.js` omit it). Node defaults to sloppy
 mode for CommonJS, so this is a real behavioural difference, not decoration. Prefer
 including it in new `engine/` files for consistency with `server/`.
@@ -127,16 +129,16 @@ logic lives in `engine/tiles.js`, `engine/scoring.js`, `engine/rng.js` and
 `engine/rules-config.js`.
 
 > **Do not add a second copy of a rule helper.** If `engine/helpers.js` doesn't have
-> what you need, add it there. It used to be extracted into `server/helpers.js` while
-> `game.js` kept private copies annotated "keep in sync" — that arrangement let the
-> engine's own tests reach into `server/`, and it has been undone.
+> what you need, add it there. It used to live on the server side while
+> `game.js` kept private copies annotated "keep in sync" — that arrangement made the
+> engine's own tests depend on `server/`, and it has been undone.
 
 **What used to be duplicated** was the per-hand *orchestration*: `game.js`'s `main()`
 and `table.js`'s `Table` each drove a hand independently. That shared skeleton now
 lives in `engine/hand-driver.js` (`playHand` / `playTurn`), and each front-end is an
 adapter that owns only I/O, powers and settlement shape. They are still covered by
 `engine/tests/main-orchestration.test.js`, which pins the CLI's observable behaviour.
-See [`known-issues.md`](known-issues.md#ki-04) before changing the adapter boundary.
+See [`known-issues.md`](../repo/known-issues.md#ki-04) before changing the adapter boundary.
 
 ### 4.4 Rules are data
 
@@ -151,9 +153,12 @@ until someone deliberately turns one off.
 
 ## 5. Testing conventions
 
-- Node's built-in runner only. `const { test } = require('node:test')`,
-  `const assert = require('node:assert/strict')`. No Jest, Mocha, or Vitest.
-- Files: `engine/tests/<subject>.test.js`, `server/test/<subject>.test.js`.
+- The engine, server and dev-script suites use Node's built-in runner:
+  `const { test } = require('node:test')`,
+  `const assert = require('node:assert/strict')`. No Jest or Mocha.
+- The web client uses **Vitest + jsdom** (`npm run test:client`; 12 test files).
+- Files: `engine/tests/<subject>.test.js`, `server/test/<subject>.test.js`,
+  `web-client/src/**/<subject>.test.ts`.
 - Character suites are named after the roster: `saki.test.js`, `koromo.test.js`.
   Variants get a suffix: `saki-normal.test.js`, `saki-full.test.js`.
 - Bug-hunting suites are named for intent: `edge.test.js`, `crossCharacter.test.js`,
@@ -163,8 +168,10 @@ until someone deliberately turns one off.
   exists because of a specific fix, and it stays so the bug cannot return.
 - Use `--seed N` for anything stochastic; never assert on unseeded output.
 
-Run with `npm test` (or `node --test tests/*.test.js` directly — the glob is required;
-see [`development.md`](development.md#5-testing)).
+Run with `npm test`, or per workspace: `npm test --workspace engine`,
+`npm test --workspace server`, `npm run test:client` (Vitest + `tsc` + build).
+`node --test tests/*.test.js` works directly for a Node-run package — the glob is
+required; see [`development.md`](development.md#5-testing).
 
 ---
 
@@ -192,7 +199,7 @@ see [`development.md`](development.md#5-testing)).
 
 ### Step 1 — write the spec first
 
-Copy the 7-section template in [`characters/README.md`](characters/README.md) into
+Copy the 7-section template in [`characters/README.md`](../characters/README.md) into
 `docs/characters/NN_<name>.md`. The sections are: Metadata & Archetype, Flow Gauge
 Economy, Thematic Passive, Tiers 1–4, Hooks, Client/Server HUD events, Test scenarios.
 **Match the existing spec numbers to the code**, and if you deliberately change a
@@ -263,8 +270,10 @@ module.exports = { create<Name>Hooks };
 > **Where these fire.** `onPreDeal` and `onWallSetup` are dispatched by `core.setupDeadWall`
 > — the single kyoku-setup path shared by the bridge server and the test harness — and
 > `getTurnClock` by `Table.playTurn` when a human's turn opens. See
-> [known-issues A-17/A-18](known-issues.md#a-17). No shipped roster implements the two
-> pre-hand hooks yet, so today they are extension points rather than working powers.
+> [known-issues A-17/A-18](../repo/known-issues.md#a-17). Five shipped normal-type rosters
+> implement a pre-hand hook today: `kuro` (`onWallSetup`) and `yuuki-normal`, `takami`,
+> `koromo-normal`, `myeonghwa` (`onPreDeal`); the flow roster `yuuki` also uses
+> `onPreDeal`. Other rosters can treat both hooks as optional extension points.
 
 Declare `meta: { type: 'normal' }` for a **normal-type** passive: the FlowManager pins
 the seat at 0, all gauge ops become no-ops, and the client renders a `PASSIVE` pill
@@ -276,15 +285,15 @@ normal, builds the exact-shanten hand, and writes `roll` / `targetShanten` /
 
 ### Step 3 — register it on the server
 
-Add a `try/catch` require to the `ROSTERS` block in `server/rosters.js`:
+Add a roster entry to `server/rosters.js`:
 
 ```js
-try { ROSTERS.<key> = require('../engine/powers/rosters/<key>').create<Name>Hooks; }
-catch { /* roster missing */ }
+loadRoster('<key>', () => require('../engine/powers/rosters/<key>').create<Name>Hooks);
 ```
 
-Then add the key to the client's `AVAILABLE_CHARACTERS` in
-`web-client/src/components/lobby-view.ts`.
+`loadRoster` logs and skips a broken module instead of taking the server down. Then
+add the key to `POWER_GUIDE_ENTRIES` in `web-client/src/components/powers-guide.ts` —
+the lobby picker and the powers guide both read that list.
 
 ### Step 4 — test it
 
@@ -294,7 +303,7 @@ that the power with an empty registry is a no-op.
 
 ### Step 5 — update the docs
 
-Update `docs/abilities.md`, `docs/characters/README.md` (index), and this file's roster
+Update `docs/references/abilities.md`, `docs/characters/README.md` (index), and this file's roster
 table if the character uses a new primitive.
 
 ---

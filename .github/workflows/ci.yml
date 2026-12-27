@@ -1,7 +1,7 @@
 name: CI
 
 # npm workspaces (root package.json): one install covers engine, server and
-# web-client. See docs/known-issues.md KI-02 for why this used to be three
+# web-client. See docs/repo/known-issues.md KI-02 for why this used to be three
 # separate installs with duplicated riichi/syanten copies on disk.
 on:
   push:
@@ -42,12 +42,12 @@ jobs:
       - name: Lint and formatting
         run: npm run lint --silent && npm run format:check --silent
 
-      # 475 engine unit tests + 48 in-engine rule checks. The glob form is
+      # 581 engine unit tests (37 files) + 48 in-engine rule checks. The glob form is
       # required: a bare directory argument is rejected by Node 22.
       - name: Engine tests
         run: npm run test:engine
 
-      # 160 server tests, including a headless end-to-end match: it spawns the
+      # 216 server tests across 17 files, including a headless end-to-end match: it spawns the
       # bridge, drives a full game over a real WebSocket, asserts through GameOver.
       - name: Server end-to-end tests
         run: npm run test:server

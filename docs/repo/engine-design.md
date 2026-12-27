@@ -139,7 +139,8 @@ To make the codebase modular, extensible, and clean, every character power in th
 * **Definition:** Modifies the probability weights $W(t)$ during regular draw steps to steer the player's hand along specific branches of the Trajectory DAG.
 * **Primitive API:** `applyTrajectoryWeight(tile, activeTrajectory, multiplier)`
 * **Examples:**
-  * *Yuu Matsumi:* Applies $W(t) \times 1.5$ for all Manzu tiles and Red Dragons.
+  * *Yuu Matsumi:* Applies $W(t) \times 2.0$ to all Manzu tiles and the Red Dragon (`7z`)
+    (`MANZU_CHUN_BIAS = 2.0` in `engine/powers/rosters/achiga.js`).
   * *Kaori Senoo:* Applies $W(t) \times 3.0$ for terminal and honor tiles when on the `Kokushi_Musou` trajectory.
   * *Nodoka Haramura:* Applies $W(t) \propto \text{UkeireGain}(t)$ based on mathematical 5-block theory.
   * *Yuuki Kataoka:* Applies $W(t) \times 1.6$ for simple numbers (`2–8`) during East rounds.
@@ -226,8 +227,13 @@ The following modular structure is what actually exists today. Note that rosters
 ```
 engine/
 ├── game.js                  # Core Riichi game loop & state machine
+├── selftest.js              # 48 deterministic rule checks behind --selftest
 ├── cli.js                   # single-hand `eval` scorer (wrapper over riichi)
 ├── core.js                  # Modular match core (createMatchState, executeDrawStep, ...)
+├── helpers.js               # Shared pure rule helpers (waits/furiten/bots/aborts/oka-uma)
+├── match-flow.js            # Shared hand transition + score arithmetic
+├── hand-driver.js           # Shared hand/turn driver (playHand / playTurn)
+├── turn-core.js             # Shared single-turn decisions (turn start, discard, kan, calls)
 ├── tiles.js                 # 34 kinds -> 37 pool kinds -> 136 tiles
 ├── rng.js                   # mulberry32 + RNG wrapper
 ├── scoring.js               # Wrapper around the riichi library
@@ -252,14 +258,18 @@ engine/
         ├── mako.js          # Mako Someya
         ├── hisa.js          # Hisa Takei
         ├── koromo.js        # Koromo Amae
+        ├── koromo-normal.js # Koromo Amae, normal-type Lunar Clock variant
         ├── achiga.js        # Yuu Matsumi / Achiga Girls Academy (normal-type passive)
         ├── kuro.js          # Kuro Matsumi (normal-type dora siphon + one-shot dora send)
-        └── takami.js        # Takami Shibuya (normal-type All-Last harvest starting hand)
+        ├── takami.js        # Takami Shibuya (normal-type All-Last harvest starting hand)
+        └── myeonghwa.js     # Myeonghwa Choe (normal-type wind triplets + Windsong luck boost)
 ```
 
-**Coverage:** 11 of ~28 documented characters are implemented. There is no
+**Coverage:** 13 of ~28 documented characters are implemented — **6 Flow** (`saki`,
+`nodoka`, `yuuki`, `mako`, `hisa`, `koromo`) and **7 Normal** (`saki-normal`,
+`yuuki-normal`, `koromo-normal`, `yuu`, `kuro`, `takami`, `myeonghwa`). There is no
 `ryuumonbuchi.js` or `shiraitodai.js` — the school groupings in §5 describe *design
-intent* for future rosters, not existing files. See `docs/known-issues.md`.
+intent* for future rosters, not existing files. See `docs/repo/known-issues.md`.
 
 ### Core Execution Loop Integration
 
@@ -298,7 +308,8 @@ function executeDrawStep(seat, state) {
 2. **Fluid Counterplay:** Opponents calling Chi/Pon/Kan naturally alters wall counts and timeline progression, mirroring the anime's core tactical interplay.
 3. **Modular & Scalable:** A new character *can* be created by combining the 6 primitive
    archetypes without touching the core Riichi engine — see the hook contract in
-   `docs/conventions.md`. **Status: 11 of ~28 documented characters are implemented.** The
+   `docs/guides/conventions.md`. **Status: 13 of ~28 documented characters are implemented
+   (6 Flow + 7 Normal).** The
    "50+ cast" figure is the size of the franchise cast, not a roadmap commitment; there
    is no plan mapping the documented roster to build order.
 4. **Authentic Pacing:** Preserves the authentic tension, defense, and drama of competitive Riichi Mahjong.

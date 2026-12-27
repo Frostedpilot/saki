@@ -1,8 +1,8 @@
 # Architecture Comparison: Accuracy and Reliability First
 
 Scope: normal riichi core only. Powers excluded.
-Compares ours (`docs/engine-implementation.md`) vs reference
-(`docs/reference-riichi-advanced.md`).
+Compares ours (`docs/repo/engine-implementation.md`) vs reference
+(`docs/references/reference-riichi-advanced.md`).
 
 > **Citation style.** Ours-side references are by file + symbol. Reference-side
 > references (`reference/riichi_advanced/**`) are reproduced from the upstream clone,
@@ -59,7 +59,7 @@ Status tags: **[FIXED]** landed — see §5. **[OPEN]** still true.
    shape — and is recorded in [`turn-loop-merge.md`](turn-loop-merge.md).
 2. **Black-box scoring.** *Mitigated.* String-built input to `riichi` + `syanten`
    with `^` ranges. Correct until the lib changes — mitigated by exact version pins,
-   `engine/tests/rules.test.js` (36 tests) and `engine/tests/scoring-corpus.test.js`
+   `engine/tests/rules.test.js` (42 tests) and `engine/tests/scoring-corpus.test.js`
    (24 table-driven yaku/yakuman/fu fixtures, including the 20/30/40/50/60-fu
    boundaries). `engine/selftest.js` remains 48 ad-hoc checks rather than a fixture
    suite.
@@ -67,7 +67,7 @@ Status tags: **[FIXED]** landed — see §5. **[OPEN]** still true.
    on every own draw, so a riichi passer could ron again later in the round. Guarded
    with `if (!me.riichi && !me.doubleRiichi)`, via `engine/helpers.js`
    `clearTempFuritenOnDraw` on the server side. Pinned by
-   `engine/tests/furiten-riichi.test.js` (5 tests). Reference behaviour is in
+   `engine/tests/furiten-riichi.test.js` (7 tests). Reference behaviour is in
    `furiten.majs`.
 4. **Documented gaps.** **[OPEN]** No open-riichi, no pao (see the `game.js` header).
    Both front-ends now implement and gate all five abortive draws
@@ -107,7 +107,7 @@ It is less reliable as a runtime for us (new stack, own matcher bugs to own).
 ### Phase 3: Exact Pinning & Comprehensive Scoring Test Corpus
 - **Pin Dependencies**: ✅ done — exact versions (`riichi` `1.2.0`, `syanten` `1.6.0`) in both `engine/package.json` and `server/package.json`.
 - **Expand Test Vectors**: ✅ done
-  - Landed as `engine/tests/rules.test.js` (36 tests: yaku, fu, dora/aka, flags, shibari, waits, aborts, kuikae, ankan, nagashi, oka/uma) plus `engine/tests/scoring-corpus.test.js` (24 table-driven fixtures: standard yaku, yakuman, and the 20/30/40/50/60-fu boundaries) and double-ron settlement cases in `server/test/settlement.test.js` (each winner is paid, the riichi pot and honba are not duplicated).
+  - Landed as `engine/tests/rules.test.js` (42 tests: yaku, fu, dora/aka, flags, shibari, waits, aborts, kuikae, ankan, nagashi, oka/uma) plus `engine/tests/scoring-corpus.test.js` (24 table-driven fixtures: standard yaku, yakuman, and the 20/30/40/50/60-fu boundaries) and double-ron settlement cases in `server/test/settlement.test.js` (each winner is paid, the riichi pot and honba are not duplicated).
   - **Note:** this shipped as files, not the `engine/tests/rules/` fixture directory originally planned.
 
 ### Phase 4: Match Loop & Architecture Unification
@@ -131,7 +131,7 @@ It is less reliable as a runtime for us (new stack, own matcher bugs to own).
 
 - Phase 1: gate in `engine/game.js` (own-draw clear) + `engine/helpers.js`
   `clearTempFuritenOnDraw` used by `Table.playTurn`; regression in
-  `engine/tests/furiten-riichi.test.js` (5 tests).
+  `engine/tests/furiten-riichi.test.js` (7 tests).
 - Phase 1 RNG: `--seed` creates one `createRNG` (mulberry32) per match, threaded
   through the kyoku `ctx` to the wall, powers and bots; global `Math.random` is left
   alone. `seed=7/kyoku=1` still reproduces byte-identical results (the golden
@@ -142,17 +142,18 @@ It is less reliable as a runtime for us (new stack, own matcher bugs to own).
   added + exported). `cli.js` was reduced to an `eval`-only wrapper, so its
   duplicate tile helpers and `powerDraw` copy are gone.
 - Phase 3: exact pins (`riichi 1.2.0`, `syanten 1.6.0`, engine + server);
-  `engine/tests/rules.test.js` (36 tests: yaku, fu, dora/aka, flags, shibari,
+  `engine/tests/rules.test.js` (42 tests: yaku, fu, dora/aka, flags, shibari,
   waits, aborts, kuikae, ankan, nagashi, oka/uma) and the
   `engine/tests/scoring-corpus.test.js` fixture corpus (24 cases).
-- Phase 4: `engine/rules-config.js` (RULES defaults; server aborts gated off),
+- Phase 4: `engine/rules-config.js` (RULES defaults; both abort sets enabled),
   `engine/invariants.js` (conservation, dead wall, hand size, scores), and the
   shared turn driver `engine/hand-driver.js` (`playHand` / `playTurn`) that both
   front-ends adapt.
 - Phase 5: `engine/replay.js` (journal + `verifyJournal` via `core.js`);
   covered in `rules.test.js` incl. tamper rejection, `server/test/journal.test.js`
   and the `verify-journal.mjs` CLI. *(Opt-in disk persistence: `SAKI_JOURNAL_DIR`.)*
-- Full suite: `node --test tests/*.test.js` **475 pass / 0 fail** + `game.js --selftest`
-  **48 checks**; server `npm test` **160 pass / 0 fail**; dev scripts `npm run test:scripts`
-  **13 pass**. (Use the glob form — a bare
-  directory argument is rejected by Node 22; see `docs/development.md` §5.)
+- Full suite: `npm run test:engine` **581 pass / 0 fail** (37 files) + `game.js --selftest`
+  **48 checks**; `npm run test:server` **216 pass / 0 fail** (17 files); dev scripts
+  `npm run test:scripts` **19 pass** (16 check-links + 3 verify-journal); `npm run test:client` **306 pass** (12 files) plus
+  `tsc` and the production build. (Use the glob form — a bare directory argument is
+  rejected by Node 22; see `docs/guides/development.md` §5.)

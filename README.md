@@ -2,7 +2,7 @@
 
 A 4-player Japanese riichi mahjong engine where each player is a character from the
 *Saki* franchise and their superpower rewrites the rules of the wall. Implemented as
-three independent Node packages:
+three Node packages in one npm workspace:
 
 | Package | What it is | Language |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ three independent Node packages:
 The defining mechanic is **Schrödinger's Wall** (`engine/powers/dynamicPool.js`):
 the live wall is never shuffled up front. It is a finite counted inventory sampled on
 demand, and character powers bias the sampling weights, reserve specific wall slots,
-or re-shape the whole distribution. See [`docs/engine-design.md`](docs/engine-design.md).
+or re-shape the whole distribution. See [`docs/repo/engine-design.md`](docs/repo/engine-design.md).
 
 ---
 
@@ -52,7 +52,7 @@ node engine/game.js --seed 12345 --kyoku 4    # deterministic, 4 rounds
 node engine/cli.js eval "112233456789m11s"    # score one hand
 ```
 
-Full flag list and more: [`docs/development.md`](docs/development.md#33-running-the-engine).
+Full flag list and more: [`docs/guides/development.md`](docs/guides/development.md#33-running-the-engine).
 
 ---
 
@@ -73,7 +73,7 @@ it is stated here once and cross-linked everywhere else:
 Both read `engine/rules-config.js` (`RULES.aborts` vs `RULES.serverAborts`) so the
 divergence is explicit data rather than a hidden branch; `RULES.serverAborts` is now
 all-true. Per-rule detail:
-[`docs/engine-implementation.md`](docs/engine-implementation.md).
+[`docs/repo/engine-implementation.md`](docs/repo/engine-implementation.md).
 
 ---
 
@@ -105,8 +105,8 @@ saki/
 │   │   ├── awakening.js     Awakening Curve + Riichi Table Pressure
 │   │   ├── nodokaEval.js    "Nodocchi" EV / tenpai evaluator
 │   │   ├── mjaiAdapter.js   pluggable evaluator interface (MJAI bots)
-│   │   └── rosters/         one file per character power (12 shipped)
-│   └── tests/               36 *.test.js, node:test
+│   │   └── rosters/         one file per character power (13 shipped)
+│   └── tests/               37 *.test.js, node:test
 │
 ├── scripts/
 │   ├── check-links.mjs      markdown link checker (npm run links)
@@ -141,7 +141,7 @@ saki/
 │       ├── styles/          SCSS, board grid + design tokens
 │       └── assets/          vendored tile sprite sheets
 │
-├── docs/                    design specs, per-character specs, reference notes
+├── docs/                    structured docs (repo/, guides/, plans/, completed-plans/, artifacts/, characters/, references/)
 ├── package.json             npm workspace root (one install for all three)
 ├── run_server.sh / .bat     start bridge + client dev server together
 └── .gitignore               reference/ (upstream clones), node_modules/, dist/
@@ -151,42 +151,51 @@ saki/
 
 ## Tests
 
-CI runs on every push and PR (`.github/workflows/ci.yml`). Everything runs locally
-via Node's built-in test runner.
+CI runs on every push and PR (`.github/workflows/ci.yml`). The engine, server and
+dev-script suites use Node's built-in test runner; the web client uses Vitest + jsdom.
 
 ```bash
 npm test              # everything CI runs
-npm run test:engine   # 567 tests + 48 rule checks
-npm run test:server   # 204 server tests
-npm run test:scripts  # 9 dev-script tests
-npm run test:client   # 281 client tests + tsc type-check
-npm run links         # markdown link check
+npm run test:engine   # 581 tests (37 files) + 48 rule checks
+npm run test:server   # 216 server tests (17 files)
+npm run test:scripts  # 19 dev-script tests (16 link-checker + 3 journal)
+npm run test:client   # 306 client tests (12 files) + tsc type-check + build
+npm run links         # markdown link + anchor check
 npm run smoke         # one short deterministic hand
 ```
 
 > `node --test` needs a **glob**, not a bare directory: `node --test tests/*.test.js`
 > works, `node --test tests/` throws `Cannot find module` on Node 22. The `npm test`
 > scripts are set up correctly. History in
-> [`docs/known-issues.md`](docs/known-issues.md#ki-01).
+> [`docs/repo/known-issues.md`](docs/repo/known-issues.md#ki-01).
 
 ---
 
 ## Documentation map
 
-| Document | Read it when |
+See [`docs/guides/documenting.md`](docs/guides/documenting.md) for the **documentation
+and planning guide** (folder structure, authority rules, how to write/archive plans, and
+how to store artifacts).
+
+| Document / Folder | Read it when |
 | --- | --- |
 | [`docs/README.md`](docs/README.md) | **Start here** — index + which doc wins when they disagree |
-| [`docs/development.md`](docs/development.md) | Setting up, running, testing, troubleshooting |
-| [`docs/engine-design.md`](docs/engine-design.md) | How supernatural powers work (the 6 primitives) |
-| [`docs/engine-implementation.md`](docs/engine-implementation.md) | How a real game runs, tile by tile |
-| [`docs/protocol.md`](docs/protocol.md) | The server/client wire contract (protocol v6) |
-| [`docs/conventions.md`](docs/conventions.md) | Code style, module boundaries, adding a character |
-| [`docs/known-issues.md`](docs/known-issues.md) | Structural fragility register + doc rot |
-| [`docs/architecture-comparison.md`](docs/architecture-comparison.md) | Why this design over the upstream Elixir/Rust/Z3 engine |
-| [`docs/abilities.md`](docs/abilities.md) | All character powers — 12 implemented, ~18 design intent |
-| [`docs/characters/`](docs/characters/) | Per-character specs — **canonical for implemented characters** |
-| [`docs/saki-characters.md`](docs/saki-characters.md) | Franchise lore / full cast reference |
-| [`docs/reference-riichi-advanced.md`](docs/reference-riichi-advanced.md) | Notes on the upstream reference engine (needs `reference/`) |
+| [`docs/guides/documenting.md`](docs/guides/documenting.md) | **Documenting & planning** — how `docs/` is structured and maintained |
+| [`docs/guides/development.md`](docs/guides/development.md) | Setting up, running, testing, troubleshooting |
+| [`docs/guides/conventions.md`](docs/guides/conventions.md) | Code style, module boundaries, adding a character |
+| [`docs/plans/`](docs/plans/README.md) | Active implementation plans for delegation |
+| [`docs/completed-plans/`](docs/completed-plans/README.md) | Archived completed plans |
+| [`docs/artifacts/`](docs/artifacts/README.md) | Audits, benchmarks, diagrams, playtest logs |
+| [`docs/repo/engine-design.md`](docs/repo/engine-design.md) | How supernatural powers work (the 6 primitives) |
+| [`docs/repo/engine-implementation.md`](docs/repo/engine-implementation.md) | How a real game runs, tile by tile |
+| [`docs/repo/protocol.md`](docs/repo/protocol.md) | The server/client wire contract (protocol v6) |
+| [`docs/repo/turn-loop-merge.md`](docs/repo/turn-loop-merge.md) | Shared `hand-driver`/`turn-core`/`match-flow` boundary |
+| [`docs/repo/known-issues.md`](docs/repo/known-issues.md) | Structural fragility register + doc rot |
+| [`docs/repo/architecture-comparison.md`](docs/repo/architecture-comparison.md) | Why this design over the upstream Elixir/Rust/Z3 engine |
+| [`docs/characters/`](docs/characters/README.md) | Per-character specs — **canonical for implemented characters** |
+| [`docs/references/abilities.md`](docs/references/abilities.md) | All character powers — 13 implemented, ~18 design intent |
+| [`docs/references/saki-characters.md`](docs/references/saki-characters.md) | Franchise lore / full cast reference |
+| [`docs/references/reference-riichi-advanced.md`](docs/references/reference-riichi-advanced.md) | Notes on the upstream reference engine (needs `reference/`) |
 
 ---
 
@@ -195,8 +204,8 @@ npm run smoke         # one short deterministic hand
 An active personal project in a **private repository**. CI runs on every push (`npm ci`,
 format check, lint, the full test suite, a CLI smoke check and the link check), and all of
 it is reproducible locally with one command (`npm run check`). The engine is a single npm
-workspace. There is no release process.
+workspace across all three packages. There is no release process.
 
-Character coverage is the main remaining gap: **12 powers implemented out of ~28
+Character coverage is the main remaining gap: **13 powers implemented out of ~28
 documented**. The structural risks that are still open, and the documentation-rot
-register, live in [`docs/known-issues.md`](docs/known-issues.md).
+register, live in [`docs/repo/known-issues.md`](docs/repo/known-issues.md).

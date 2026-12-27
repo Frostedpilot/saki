@@ -1,7 +1,7 @@
 # Engine Implementation — How a Real Game Runs
 
 Scope: pure riichi core only. Character rosters (`engine/powers/rosters/*`) are
-intentionally omitted here; see `docs/abilities.md` for those.
+intentionally omitted here; see `docs/references/abilities.md` for those.
 
 > **Citation style.** This document refers to code by **file and symbol name**, not by
 > line number. The previous revision carried ~40 `file.js:123` citations that went stale
@@ -142,8 +142,9 @@ State: `scores=[25000 x4]`, `dealer=0`, `honba=0`, `riichiCarry=0`
 `Table.run()` loops `playOneHand()` until `kyoku == totalRounds` (full hanchan: 8 rounds, East + South).
 `playOneHand()` builds seeded `state`, registers powers, deals, then loops
 `playTurn(turn)` until `poolTotal() == 0` or a win object returns.
-`keepDealer` / `honba` / `kyoku--` replay logic mirrors `game.js` (§7), minus
-abortive draws (explicitly unimplemented — see the `table.js` header).
+`keepDealer` / `honba` / `kyoku--` replay logic mirrors `game.js` (§7), including the
+abortive draws, chombo and nagashi paths (server detections are gated by
+`RULES.serverAborts` through `MF.abortEnabled`; all five are enabled — see §7.2).
 `resolveCallWindow` returns `{end:false,next}` or `{end:true,winner,winBy}`.
 
 ---
@@ -237,8 +238,10 @@ suukaikan check, rinshan draw `dead[rinshanIdx++]`, rinshan tsumo check with
 - Ankan after riichi: legal only if waits are unchanged
   (`ankanKeepsWaits` in `engine/helpers.js`, comparing `riichiWaits` before
   vs after). Offline humans can force it and eat a chombo mangan penalty +
-  replay; bots skip it; the server rejects it in
-  `Table.classifyHumanKan` / `Table.validateAct`.
+  replay; bots skip it. The server applies the same penalty: `Table.classifyHumanKan`
+  marks a wait-changing ankan `{ chombo: true }`, `Table.doOwnKan` warns, does not
+  apply the kan, and settles the mangan payment + replay through `chomboHand`. Kakan
+  while in riichi is refused on both front-ends (never a chombo).
 
 ---
 
@@ -342,15 +345,18 @@ implemented on both front-ends; each side gates its detections through
 
 - Tsumo: dealer win → each pays `oya + 100*honba`; non-dealer → dealer pays
   `ko[0]`, others `ko[1]`, each `+100*honba`; winner takes `riichiPool`.
-- Chombo (illegal ankan after riichi, offline only): mangan penalty,
-  honba unchanged, replay.
+- Chombo (wait-changing ankan after riichi; both front-ends): the offender pays a
+  mangan tsumo penalty (shared `manganPayment`), honba unchanged, sticks carry,
+  and the hand replays. Kakan while in riichi is refused, not penalised.
 - Dealer win → renchan (`honba++`, `kyoku--`).
 - All-last extras: agari-yame (leading dealer may end), enchousen/overtime
   (dealer win or dealer tenpai at all-last continues; `minHan=2`
   ryanhan-shibari), tobi bust-out (`score<0` ends match).
-- Match result: `applyOkaUma` (`engine/helpers.js`, canonical copy; also present
-  in `engine/game.js`): 25k start vs 30k target, oka +20 split among tied 1sts,
-  uma `+20/+10/-10/-20` averaged over ties, zero-sum totals.
+- Match result: `applyOkaUma` has a single definition in `engine/helpers.js`
+  (`engine/game.js` imports it and does not re-export a copy): 25k start vs 30k
+  target, oka +20 split among tied 1sts, uma `+20/+10/-10/-20` averaged over ties,
+  zero-sum totals. The server does not apply it: `GameOver` carries raw scores and
+  the client derives standings from them.
 
 ---
 
@@ -359,9 +365,16 @@ implemented on both front-ends; each side gates its detections through
 - `botDiscard` (above) + `botWantsCall(gain)`: 0.05 if call worsens shanten,
   else 0.55 unless `--closed-only`.
 - Flags: `--powers`, `--human -1|0..3`, `--seed`, `--kyoku`,
-  `--closed-only=1`, `--riichi-always=1`, `--demo-abort=NAME`.
+  `--closed-only=1`, `--riichi-always=1`, `--demo-abort=NAME`,
+  `--force-abort=NAME`, `--selftest=1`.
   Parsed by the `args` block near the top of `game.js`; the accepted
-  `--powers` keys are the `POWERS` array.
+  `--powers` keys are the `POWERS` array (`none`, `saki`, `kuro`, `koromo`,
+  `yuuki`, `hisa`).
+- `--demo-abort=NAME` injects an abortive-draw **settlement** after the next clean
+  discard, bypassing detection. `--force-abort=NAME` instead forces one abortive
+  draw's **detection** to report true so `main()`'s own wiring, accumulator, guard
+  and shared settlement all run: `suufon-renda`, `suukaikan`, `suucha-riichi`,
+  `triple-ron`. (`kyuushu-kyuuhai` has no force flag.)
 - `node game.js --selftest=1` runs `selftest()` from `engine/selftest.js` — 48
   deterministic checks covering ippatsu, chankan, rinshan, haitei/houtei, double
   riichi, ura/kan dora, waits/furiten, double/triple ron eligibility, kyuushu counts,
@@ -371,7 +384,7 @@ implemented on both front-ends; each side gates its detections through
 - `node cli.js eval <hand>` scores one hand through the `riichi` package; it is the
   only mode left (`play`/`demo` belonged to the removed standalone engine).
 - `npm test` runs `tests/*.test.js` (conservation, determinism, slots, flow)
-  plus the selftest. See `docs/development.md` §5 — the test script needs the
+  plus the selftest. See `docs/guides/development.md` §5 — the test script needs the
   glob form, not a bare directory.
 
 ---

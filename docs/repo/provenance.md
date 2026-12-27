@@ -125,23 +125,26 @@ If you build on a different toolchain, expect different content hashes.
 
 ## 2. `web-client/src/assets/fluffy-stuff.svg` — tile sheet
 
+**Provenance status: unverified — source audit pending.**
+
 **217,893 bytes.** A FluffyStuff riichi tile sheet, hand-converted to an SVG
 `<symbol>` sprite: one `<symbol id="tile-…">` per physical tile kind, referenced by the
 client's tile renderer.
 
 No provenance metadata survives in the file — it opens directly with
 `<svg xmlns="http://www.w3.org/2000/svg" style="display:none">`, with no XML comment or
-rights metadata.
-
-**Unknown:** which upstream revision this was converted from.
+rights metadata. The upstream revision and conversion source are not recorded anywhere
+in git; nothing here verifies the origin.
 
 ---
 
 ## 3. `web-client/public/images/sakicardsv13.png` — character card art
 
-**23,088,574 bytes.** Official *Saki* character card art, used for player avatars.
+**Provenance status: unverified — source audit pending.**
 
-**Unknown:** source.
+**23,088,574 bytes.** Official *Saki* character card art, used for player avatars.
+The source, author/licence and upstream revision are not recorded anywhere in git;
+nothing here verifies the origin.
 
 ---
 

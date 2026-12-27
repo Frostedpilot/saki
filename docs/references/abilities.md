@@ -5,7 +5,7 @@
 Every roster power carries a `meta.type`, and both types coexist on the same table.
 
 - **Flow (default):** The classic economy. Gauge charges 0–150, characters arm Tiers 1–4 and spend gauge to activate tradecraft (draw bias, wall manipulation, dead-wall reroutes). Example: Saki (Ridge Resonance), Koromo, Hisa.
-- **Normal:** Always-on passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no Flow tiers can be armed or activated, and the power never drains or banks. It is either active (full strength) or, for special cases like normal-type Saki or Kuro, disabled by a triggering event (Kuro's lasts the rest of the match). A normal power may still carry a single manual activation through `UsePower` (Kuro's Dora Send). Example: Yuu Matsumi (Thermal Affinity), Saki's normal-type variant (Ridge Bias), Kuro Matsumi (Dragon Road).
+- **Normal:** Always-on passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no Flow tiers can be armed or activated, and the power never drains or banks. It is either active (full strength) or, for special cases like normal-type Saki or Kuro, disabled by a triggering event (Kuro's lasts the rest of the match). A normal power may still carry a single manual activation through `UsePower` (Kuro's Dora Send; Myeonghwa's Windsong). Example: Yuu Matsumi — Hot Dams (Manzu + Chun); Saki's normal-type variant (Ridge Bias); Kuro Matsumi (Dragon Road).
 - The engine routes every hook by type: `powerTypeOf(seat)` reads the roster `meta.type`; normal seats are no-ops against every FlowManager mutation and are ignored by tier-arm commands.
 - The client renders normal-type powers as a **PASSIVE pill** (dashed border, no meter, no Tier console) driven by `evSuperpowerIndicator` events carrying `type: 'normal'` and `gauge: null`.
 
@@ -13,7 +13,7 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 ### Kiyosumi High
 
-- **Saki Miyanaga**: score equilibrium + Rinshan Kaihou (wins off dead wall after kan; replacement tile affinity; dead-wall Dora control; bounded 4-Kan climax). *Normal-type variant `saki-normal`: Ridge Bias — always-on 4th-copy kan magnetism, 100% Rinshan at tenpai, disabled by any opponent kan.*
+- **Saki Miyanaga**: score equilibrium + Rinshan Kaihou (wins off dead wall after kan; replacement tile affinity; dead-wall Dora control; bounded 4-Kan climax). *Normal-type variant `saki-normal` ([spec](../characters/12_saki_miyanaga_normal.md)): Ridge Bias — always-on 4th-copy kan magnetism, 100% Rinshan at tenpai, disabled by any opponent kan.*
 - **Nodoka Haramura**: Digital / Nodocchi mode (online-speed efficiency, mathematical board sight, absolute immunity to stealth/distortion debuffs).
 - **Yuuki Kataoka**: East-round blitz specialist (dominant early leads in Ton, sugar crash in Nan, fast-hand acceleration). *Normal-type variant `yuuki-normal`: First Dealer — normal rolls shape her opening hand from 4 shanten to Tenhou and boost her draws on every hand while she remains the first East dealer (dealer repeats stay active); dead weight once the deal passes to another seat.*
 - **Mako Someya**: Parlor memory archive (removes glasses to cross-reference table flow against historical parlor records).
@@ -30,12 +30,12 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 - **Kaori Senoo (Tsuruga)**: Absolute novice grace (irregular starting hands, accidental Yakuman engine, immune to standard river logic).
 - **Mihoko Fukuji (Kazekoshi Captain)**: Heterochromatic foresight (danger radar, shanten perception, damage mitigation and 1-turn Furiten locks).
-- **Kana Ikeda (Kazekoshi)**: Cornered feline (desperation surge under , high-risk comeback carry).
+- **Kana Ikeda (Kazekoshi)**: Cornered feline (desperation surge under [unspecified] conditions, high-risk comeback carry).
 
 ### Achiga Girls Academy (Nara - Side-A Protagonists)
 
 - **Kuro Matsumi (Vanguard)**: Dragon Road (normal-type passive — dora/red siphon: opponents cannot draw or be dealt dora or red tiles, Kuro always gets 3 copies of each active dora kind and all 3 red fives, and the 4th dora has a 50% dead-wall loss chance; her starting tiles and live draws follow a hypergeometric `P = min(1, D/R)` funnel; kan dora adds only live copies left in the wall to her guaranteed pool, rolling the 50% loss coin only when all 4 copies are live; at overflow every Kuro draw is dora from the pool and opponents keep zero dora weight until forced or another power interacts; disabled for the rest of the match if she discards any dora/red; one-shot send of a chosen dora to an opponent's next draw).
-- **Yuu Matsumi (2nd)**: Thermal affinity (normal-type passive — Manzu/Chun draws biased x2.0, outside the Flow economy; no "chill" debuff in the implemented version).
+- **Yuu Matsumi (2nd)**: Hot Dams (Manzu + Chun) — normal-type passive, Manzu/Chun draws biased ×2.0, outside the Flow economy; no "chill" debuff in the implemented version. See the [spec](../characters/13_yuu_matsumi.md).
 - **Shizuno Takakamo (Captain)**: Deep Mountain (suppresses all supernatural abilities and wall manipulation in the deep wall; late-game damage dampener).
 - **Ako Atarashi (Middle)**: Meld conductor (musical calling timing, turn timer choke, tempo theft without violating turn invariants).
 
@@ -54,17 +54,21 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 - **Sumire Hirose (2nd)**: Target sniper (Nerai-Uchi, designated quarry focus, direct Ron strikes).
 - **Takami Shibuya (Middle)**: Harvest Time — normal-type passive; Takami's own first discard each hand is banked, and in All Last the latest 13 return as her starting hand (earlier discards ignored; dealer repeats repeat the harvest).
 - **Awai Oohoshi (Captain - 1st-Year Monster)**: Spatial distortion (forces 5-to-6 shanten starting hands on opponents, seeded high-density Double Riichi setup, corner dead-wall control).
+
+### Rinkai Girls' High (East Tokyo)
+
+- **Myeonghwa Choe**: Wind Specialization / Windsong (normal-type passive — starts with three copies of her seat wind and, in South round, three copies of the South round wind; live draws weigh all winds ×3.0; from physical hand 17 onward, immediately switches to a ×3.0 weighted opening deal that overrides the triplet/South guarantee; once per hanchan, sing to grant a ×2.0 luck boost to improving/winning draws for the current round).
 ---
 
 ## Detailed Character Ability Mechanics
 
 > ### ⚠️ Read this before using this document as a rules reference
 >
-> **Implemented (12 characters)** — these match `engine/powers/rosters/*.js` and the
-> per-character specs in [`characters/`](characters/):
+> **Implemented (13 characters)** — these match `engine/powers/rosters/*.js` and the
+> per-character specs in [`characters/`](../characters/):
 > Saki Miyanaga, Saki (normal-type variant), Nodoka Haramura, Yuuki Kataoka, Yuuki
 > Kataoka (normal-type variant), Mako Someya, Hisa Takei, Koromo Amae, Koromo Amae
-> (normal-type variant), Kuro Matsumi, Yuu Matsumi, Takami Shibuya.
+> (normal-type variant), Kuro Matsumi, Yuu Matsumi, Takami Shibuya, Myeonghwa Choe.
 >
 > **Design intent only (18 characters)** — Touka Ryuumonbuchi onward. **There is no
 > code and no spec for these.** Several still carry `[unspecified]` markers where a
@@ -73,7 +77,7 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 >
 > Where the pre-redesign numbers appeared here previously, they have been corrected
 > against the character specs. See
-> [`known-issues.md`](known-issues.md) for the full rot register.
+> [`known-issues.md`](../repo/known-issues.md) for the full rot register.
 
 ### Kiyosumi High
 
@@ -85,20 +89,22 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 - The Twist: If Saki's net score delta is **within 1,500 points** of her starting score (**25,000**), she receives a passive **×1.35** draw-weight boost toward forming closed triplets (Koutsu) to facilitate Kans.
 - Strategic Impact: If Saki takes a massive lead or falls into a deep deficit, this passive shuts off. Saki players balance early scores near zero to bank meter for an endgame dead-wall blow.
 
-> Canonical source: [`characters/01_saki_miyanaga.md`](characters/01_saki_miyanaga.md); constants `EQUILIBRIUM_BAND = 1500`, `TRIPLET_AFFINITY = 1.35` in `engine/powers/rosters/kiyosumi.js`.
+> Canonical source: [`characters/01_saki_miyanaga.md`](../characters/01_saki_miyanaga.md); constants `EQUILIBRIUM_BAND = 1500`, `TRIPLET_AFFINITY = 1.35` in `engine/powers/rosters/kiyosumi.js`.
 
 **Active Skill: Ridge Resonance (Rinshan Kaihou)**
 
-*Consumes Flow Gauge upon declaring any Kan (closed or open). Every tier
-guarantees the on-deck rinshan: exact live winning wait (scoreHand-validated,
-Rinshan-legal) when one exists, else the best live advancing/ukeire tile —
-never an exhausted kind. Kan-dora is always seeded to the most useful held
-tile (most copies, wait-preferring).*
+*Consumes Flow Gauge upon declaring any Kan (closed or open). Every tier first attempts to
+pin the on-deck rinshan with `guaranteeRinshanSlot` (`core.exchangeDeadWallSlot`):
+the first sorted live winning wait validated by `scoreHand` with the Rinshan-Kaihou yaku
+when one exists (`win`), otherwise the live tile with the strongest shanten reduction
+(`advance`), then the first live ukeire kind; an exhausted kind is never pinned. Kan-dora
+is seeded on every tier to the held tile that maximizes the dora (most copies held,
+then wait membership, then kind order).*
 
-- Tier 1 (25% Flow) – Ridge Glimmer: Pins the guaranteed rinshan above (`win` branch at tenpai with live wait, else `advance`). Keeps 10x/3x weights for audit compat.
-- Tier 2 (50% Flow) – Twin Ridges: Guarantees current rinshan as above, plus chains the NEXT slot with the 4th copy of triplet #2 for an immediate second Kan. Exhausted chain tile no longer refunds — the guarantee still costs full 50.
-- Tier 3 (100% Flow) – Triple Summit (San Kantsu): Guarantees current rinshan, chains next slots with 4th copies, best-useful dora. Keeps 80% weight for compat.
-- Tier 4 (150% Overdrive) – Suukantsu Bounded Climax: Guarantees current rinshan via exact wait; far slot pinned to live wait when possible (double yakuman path), else best completer (San Kantsu Baiman path). Requires 3 closed triplets.
+- Tier 1 (25% Flow) – Ridge Glimmer: Pins the on-deck rinshan as above (`win` branch at tenpai with a live wait, else `advance`). Its `rinshanWeights` helper keeps legacy 10.0x/3.0x audit weights (`RINSHAN_WAIT_WEIGHT = 10.0`, `UKEIRE_WEIGHT = 3.0`); the delivered guarantee is the physical pin, not the weight.
+- Tier 2 (50% Flow) – Twin Ridges: Requires 2 closed triplets. Pins the current rinshan as above and chains the NEXT slot with the 4th copy of triplet #2 (the second sorted closed triplet kind) for an immediate second Kan, returning a 5.0x live-wait weight (`TWIN_WAIT_WEIGHT`, via `waitBoostWeights`) used when the next slot must be sampled instead of physically chained. If the chain tile is exhausted but the current guarantee still succeeded, the tier costs the full 50 — no refund. Only when the current guarantee is also unavailable (`g === null && kanTile === null`) does it fall back to Tier-1 weights, consuming 40: `TIER2_COST = 50` less `TIER2_REFUND = 10` (20% of the cost).
+- Tier 3 (100% Flow) – Triple Summit (San Kantsu): Requires 2 closed triplets + 1 closed pair. Pins the current rinshan, chains up to two following slots with live 4th-copy triplets, and seeds the best kan-dora. Its `winProbabilityWeights` helper calibrates one shared live-wait multiplier so the combined wait draw probability is ~80% (`SUMMIT_WIN_PROBABILITY = 0.8`); the pin still guarantees the current slot.
+- Tier 4 (150% Overdrive) – Suukantsu Bounded Climax: Requires 3 closed triplets. Pins the current rinshan and chains the next two slots. When an exact live wait exists it is also pinned into the far slot `min(rinshanIdx + 3, deadWall.length - 1)` (normally `deadWall[3]`; double-yakuman path); otherwise a live completer (`firstLiveUkeire`, else the lowest live pool tile) goes into `deadWall[rinshanIdx + 2]` and the current guarantee still applies (San Kantsu path). The full 150 is consumed on both branches.
 
 #### 2. Nodoka Haramura
 
@@ -109,7 +115,7 @@ tile (most copies, wait-preferring).*
 - Becomes 100% immune to all information-distortion and vision debuffs (sees through stealth discards, blurred rivers, and fake tells).
 - While in Human Stance she suffers a **-10% defense rating** against Hell-waits and Suji traps.
 
-> Canonical source: [`characters/02_nodoka_haramura.md`](characters/02_nodoka_haramura.md).
+> Canonical source: [`characters/02_nodoka_haramura.md`](../characters/02_nodoka_haramura.md).
 
 **Active Skill: Digital Execution (Theory of Probability)**
 
@@ -131,7 +137,7 @@ tile (most copies, wait-preferring).*
   - Accelerators: calling an open meld (Chi/Pon) on **turns 1–5** awards **+10% flat Flow**; winning as Dealer (Oya) in East grants **+25% Flow**.
   - South Rounds (Nan - Sugar Crash): Flow generation drops to **+0.75% per legal discard** (a -50% penalty). Dealing in during South increases the score payout by **+15%** and drains **25% Flow**.
 
-> Canonical source: [`characters/03_yuuki_kataoka.md`](characters/03_yuuki_kataoka.md). The turn clock is **6 seconds**, not the 4 originally specified; `docs/engine-design.md` agrees.
+> Canonical source: [`characters/03_yuuki_kataoka.md`](../characters/03_yuuki_kataoka.md). The turn clock is **6 seconds**, not the 4 originally specified; `docs/repo/engine-design.md` agrees.
 
 **Active Skill: Caloric Surge (Taco Power)**
 
@@ -151,7 +157,7 @@ tile (most copies, wait-preferring).*
 - **Shaped opening hand:** core builds a 13-tile hand to that exact shanten target from the live inventory (tile conservation exact; journal recorded as the existing `shape` action). 0-shanten hands are guaranteed a live winning wait. A tenhou-roll hand is tenpai and her first live draw is forced to a winning tile, scoring Tenhou on the opening tsumo.
 - **Better draws:** during each active dealer hand, shanten-reducing/winning tiles (`hairiOf(hand).wait`) get boosted draw weight scaled by `closeness = max(0, 1 - |Z| / 3)`: winning waits `4.0..12.0`, advancing tiles `1.5..4.0`; all other tiles stay `1.0`. **Counterplay:** every call made by another player (chi/pon/daiminkan/ankan/kakan) while the power is active halves the current draw boost (the excess above `1.0`) for the rest of that hand — `weight = 1 + (base - 1) * (1/2)^calls`; the counter resets at the start of the next round/hand. Once the deal passes to another seat every draw weight is `1.0`.
 
-> Canonical source: [`characters/08_yuuki_kataoka_normal.md`](characters/08_yuuki_kataoka_normal.md); tier table `TIERS` in `engine/powers/rosters/yuuki-normal.js`.
+> Canonical source: [`characters/08_yuuki_kataoka_normal.md`](../characters/08_yuuki_kataoka_normal.md); tier table `TIERS` in `engine/powers/rosters/yuuki-normal.js`.
 
 #### 4. Mako Someya
 
@@ -160,7 +166,7 @@ tile (most copies, wait-preferring).*
 - Mechanic: Mako starts each hand with **0% Flow generation** through **Turns 1–6** (dormant observation phase). From **Turn 7** onwards she gains **+2.5% Flow**, ramping **+0.5% per subsequent turn** (+3.0% on Turn 8, +3.5% on Turn 9, and so on).
 - The Twist (Spectacle Removal): Activating an active skill removes her glasses. While glasses are off, she suffers **-10% defense resistance** against closed Riichi hands, but gains **+35% tile-reading accuracy** against any player who has made open melds (Chi/Pon/Kan), surfacing their likely waiting shapes on her HUD.
 
-> Canonical source: [`characters/04_mako_someya.md`](characters/04_mako_someya.md); ramp is computed as `2.5 + (turnCount - 7) * 0.5` in `engine/powers/rosters/mako.js`.
+> Canonical source: [`characters/04_mako_someya.md`](../characters/04_mako_someya.md); ramp is computed as `2.5 + (turnCount - 7) * 0.5` in `engine/powers/rosters/mako.js`.
 **Active Skill: Spindle Territory (Visual Memory Archive)**
 
 *Consumes Flow Gauge during draw or discard.*
@@ -192,20 +198,22 @@ tile (most copies, wait-preferring).*
   - If she deals in during this window her payout damage is **dampened by 50%** — replacing an earlier flat 1,000-point cap.
   - Opponents who hold her winning tile have their turn decision window slashed to **4 seconds**, pressuring misplays.
 
-> Canonical source: [`characters/05_hisa_takei.md`](characters/05_hisa_takei.md). The wall gate is `< 25` in both the spec and `engine/powers/rosters/hisa.js`.
+> Canonical source: [`characters/05_hisa_takei.md`](../characters/05_hisa_takei.md). The wall gate is `< 25` in both the spec and `engine/powers/rosters/hisa.js`.
 
-#### 2. Saki Miyanaga (Normal-Type Variant: Ridge Bias)
+#### 5b. Saki Miyanaga (Normal-Type Variant: Ridge Bias)
 
 **Normal-Passive: Ridge Bias / Ridge Resonance**
 
 *Normal-type power: always on at full strength while active, no Flow cost, no tiers, no gauge.*
 
-- **Draw bias:** Whenever Saki holds a triplet (3 copies) of a tile in her concealed hand or an open pon, the 4th copy draws at **x4.0** weight (`KAN_BIAS_WEIGHT`). Aka-aware: a `0m` copy satisfies a `5m` triplet. **At tenpai, the live fourth copy draws at x30.0** (`TENPAI_KAN_BIAS_WEIGHT`) — the completed hand is fishing for the kan/rinshan line.
-- **Kan guarantee:** When Saki declares a Kan (closed, added, or open), the dead-wall replacement slot is pinned off-standard:
-  - If she is *tenpai* on the kan, the exact live winning wait is placed on the Rinshan slot — a guaranteed 100% Rinshan Kaihou Tsumo on the next draw (the riichi scoring library validates the wait before pinning).
-  - Otherwise the slot is pinned to an advancing tile that lowers her shanten (or keeps it flat if she is already tenpai on a losing wait), and never an exhausted tile kind.
-- **Weakness (Kan Disable):** A Kan declared by any *other* player disables her power for the rest of that hand — the server fans the event out via `broadcastPlayerKan`. Her own Kan does not disable her.
+- **Draw bias:** Whenever Saki holds a triplet (3 copies) of a tile in her concealed hand or an open pon, the 4th copy draws at **×4.0** weight (`KAN_BIAS_WEIGHT = 4.0`). Aka-aware: a `0m` copy satisfies a `5m` triplet. **At tenpai, the live fourth copy draws at ×30.0** (`TENPAI_KAN_BIAS_WEIGHT = 30.0`) — the completed hand is fishing for the kan/rinshan line. Tenpai is `shantenOf(reconstructedAnalysisHand) <= 0` on a 13-tile-equivalent hand (kan melds count as one 3-tile set; a syanten `-1` shape still counts); non-tenpai hands keep the ×4.0 base weight.
+- **Kan guarantee:** When Saki declares a Kan (closed, added, or open), the on-deck dead-wall replacement slot (`rinshanIdx`, default 0) is pinned off-standard via a physical dead-wall swap:
+  - If `winningWaits` finds a live wait that `scoreHand` accepts as a win (with Rinshan Kaihou, `kanFlag: true`), the first sorted live wait is placed on the Rinshan slot — a guaranteed Rinshan Kaihou Tsumo on the next draw. The hand is scored with the real dora, round wind, seat wind and riichi flags before pinning.
+  - Otherwise the slot is pinned to a live tile that strictly lowers her reconstructed shanten (a kan meld counts as one 3-tile set; strongest shanten gain first, then kind order). There is no flat/ukeire fallback on this variant: if neither branch yields a live tile the hook declines (`no-live-tile`) and leaves the dead wall untouched. An exhausted tile kind is never pinned.
+- **Weakness (Kan Disable):** A Kan declared by any *other* player disables her power for the rest of that hand — the server fans the event out via `broadcastPlayerKan`; `onPlayerKan` sets a hook-instance `disabled` flag, and the server builds fresh hooks each hand so it clears next hand. Her own Kan does not disable her.
 - The passive is always full strength regardless of gauge, and she never participates in the Flow economy on this variant.
+
+> Canonical source: [`characters/12_saki_miyanaga_normal.md`](../characters/12_saki_miyanaga_normal.md); implementation `engine/powers/rosters/saki-normal.js` (`KAN_BIAS_WEIGHT = 4.0`, `TENPAI_KAN_BIAS_WEIGHT = 30.0`).
 
 ### Ryuumonbuchi High
 
@@ -226,7 +234,7 @@ tile (most copies, wait-preferring).*
 - Tier 3 (100% Flow) – Haitei Gravity (Ocean Moon): When the live wall drops to **20 tiles or fewer**, Koromo's hand-advancing draw weight multiplies by **×2.5**. Opponents outside of closed Riichi have their Ron payout capped at Mangan. Her Haitei Raoyue win chance jumps to **75%**.
 - Tier 4 (150% Overdrive) – Submerged Abyss / Haitei Raoyue: Usable in Tenpai when the live wall has **14 or fewer** tiles remaining. Opponents suffer an **-80% draw-weight penalty** for Tenpai-completing tiles. Koromo's winning wait is reserved via `pool.reserveSlot` and pinned as the very last live tile; her Overdrive win rate falls by **-25% per opponent meld** called, so a table that keeps calling melds can steal the Haitei tile outright.
 
-> Canonical source: [`characters/06_koromo_amae.md`](characters/06_koromo_amae.md). The wall gates are `<= 20` (T3) and `<= 14` (T4) in both the spec and `engine/powers/rosters/koromo.js`. Counterplay: opponent open meld calls (Chi/Pon) consume wall tiles, reducing Overdrive win probability by 25% per call.
+> Canonical source: [`characters/06_koromo_amae.md`](../characters/06_koromo_amae.md). The wall gates are `<= 20` (T3) and `<= 14` (T4) in both the spec and `engine/powers/rosters/koromo.js`. Counterplay: opponent open meld calls (Chi/Pon) consume wall tiles, reducing Overdrive win probability by 25% per call.
 
 #### 1b. Koromo Amae (Normal-Type Variant: Lunar Clock)
 
@@ -241,7 +249,7 @@ tile (most copies, wait-preferring).*
 - **Opponent field aura:** every other seat draws **useless tiles to their current hand** more often — tiles outside their current shanten-reducing / winning wait set get weight `× (1 + L)`. Melds (including kans) are materialized as one 3-tile set for the analysis.
 - **Locked Haitei anchor:** once live wall is strictly below **20** tiles and Koromo is tenpai, her best live winning wait is pinned in `state.haiteiAnchor`. The anchored physical tile is held out of opponents' weights (engine reservation) and Koromo's own early draws, and is guaranteed to be the very last live tile (`takeHaiteiAnchor`). If she changes her wait/hand after the anchor is set, the anchor tile **does not change**. If she is not tenpai below 20, a later tenpai while still below 20 can still pin; no live waiting tile means no anchor. The shared reservation composes with Kuro's dora fence (anchor tile stays reserved; `takeHaiteiAnchor` runs before Kuro's forced-draw lockout on the final tile).
 
-> Canonical source: [`characters/10_koromo_amae_normal.md`](characters/10_koromo_amae_normal.md); implementation `engine/powers/rosters/koromo-normal.js` (`KOROMO_NORMAL` constants).
+> Canonical source: [`characters/10_koromo_amae_normal.md`](../characters/10_koromo_amae_normal.md); implementation `engine/powers/rosters/koromo-normal.js` (`KOROMO_NORMAL` constants).
 
 #### 2. Touka Ryuumonbuchi
 
@@ -314,7 +322,7 @@ tile (most copies, wait-preferring).*
 **Thematic Passive: Maternal Foresight (The Captain's Seal)**
 
 - Mechanic (The Closed Eye): Mihoko begins every hand with her right eye closed:
-  - Generates +25% Flow Gauge from observing opponent actions (melds, Riichi calls, honor discards). Point payouts on minor deal-ins () are reduced by 15%.
+  - Generates +25% Flow Gauge from observing opponent actions (melds, Riichi calls, honor discards). Point payouts on minor deal-ins (below [unspecified] points) are reduced by 15%.
 - The Twist (Opening the Eye): When Flow Gauge reaches 50% or higher, she opens her heterochromatic right eye:
   - Gains Omniscient River Perception: displays exact Shanten status of all 3 opponents on HUD and grants full immunity to visual camouflage (such as Momoko's stealth).
 **Active Skill: Heterochromatic Insight (Heaven’s Eye / Mirror Gate)**
@@ -334,15 +342,15 @@ tile (most copies, wait-preferring).*
 **Thematic Passive: Cornered Feline (The Desperation Surge)**
 
 - Mechanic (The Underdog Engine):
-  - Above , plays standard Riichi with baseline draw rates.
-  - When score drops below (or in 4th place), "Cat Instinct" engages: Flow Gauge generation accelerates by +60%, and all hands completed gain a natural +1 Han bonus.
+  - Above [unspecified] points, plays standard Riichi with baseline draw rates.
+  - When score drops below [unspecified] points (or in 4th place), "Cat Instinct" engages: Flow Gauge generation accelerates by +60%, and all hands completed gain a natural +1 Han bonus.
 - The Twist: If an opponent calls Riichi while Kana holds 1st place, she loses 15% Flow Gauge from panic, and her next draw has a 20% higher chance of being unsafe.
 **Active Skill: Wildcat Counter (Ikeda Comeback Burst)**
 
 *Consumes Flow Gauge on draw or call.*
 
 - Tier 1 (25% Flow) – Cat Scratch: Usable only in 3rd or 4th place. Instantly draws a tile connecting into a high-scoring Dora or Aka-Dora sequence.
-- Tier 2 (50% Flow) – Desperation Shanten Compression: Usable under . Compresses 1 Shanten step over the next 2 turns, drawing high-value tiles (Dora, honors) from the wall.
+- Tier 2 (50% Flow) – Desperation Shanten Compression: Usable under [unspecified] conditions. Compresses 1 Shanten step over the next 2 turns, drawing high-value tiles (Dora, honors) from the wall.
 - Tier 3 (100% Flow) – Sanbaiman Roar: Usable in Tenpai while trailing in last place. For 3 turns, winning draw weight is boosted by +65%. Winning forces the hand payout to a minimum of Haneman (6 Han) or Sanbaiman (11 Han) if already high-value.
 - Tier 4 (150% Overdrive) – Nine-Lives Reversal: Usable when at risk of elimination (score below [unspecified]). Payouts on direct deal-ins are capped at 1,000 pts for 3 turns. Her next drawn tile is guaranteed to hit Tsumo on a completed high-value hand, draining maximum points from all 3 opponents simultaneously.
 
@@ -367,17 +375,19 @@ tile (most copies, wait-preferring).*
 
 - Once per match, at any point in a hand, Kuro chooses a live dora/red tile and an opposing seat. The tile is reserved into that opponent's `pendingDraw`, becoming their next live draw. It can target any opponent who is not already holding a pending/planned draw; a failed attempt does not spend the one shot. Sent as `{ UsePower: { tile, target } }` and broadcast as `PowerActivated` (`event_type: 'DORA_SEND'`).
 
-> Canonical source: [`characters/07_kuro_matsumi.md`](characters/07_kuro_matsumi.md); constants `DORA_FUNNEL_WEIGHT = 1000.0` and helpers `computeDoraDrawChance` (`P = min(1, D/R)`), `allocateKanDoraKind`, `enforceDoraSafety`, `protectRinshanDraw` in `engine/powers/rosters/kuro.js`.
+> Canonical source: [`characters/07_kuro_matsumi.md`](../characters/07_kuro_matsumi.md); constants `DORA_FUNNEL_WEIGHT = 1000.0` and helpers `computeDoraDrawChance` (`P = min(1, D/R)`), `allocateKanDoraKind`, `enforceDoraSafety`, `protectRinshanDraw` in `engine/powers/rosters/kuro.js`.
 
 #### 2. Yuu Matsumi (2nd / Deputy)
 
-**Normal-Passive: Hot Dams (Manzu + Chun)** *(sometimes called "Thermal Affinity" in earlier drafts — the code string is "Hot Dams")*
+**Normal-Passive: Hot Dams (Manzu + Chun)**
 
 *Normal-type power: always on at full strength, no Flow cost, no tiers.*
 
-- Mechanic: Draw weight is multiplied by **×2.0** (`MANZU_CHUN_BIAS`) on every warm tile — the Manzu (Characters) suit (1m–9m, including Aka-Dora `0m`) and the Red Dragon (Chun, `7z`). All other draws are neutral (`×1.0`).
+- Mechanic: Draw weight is multiplied by **×2.0** (`MANZU_CHUN_BIAS = 2.0`) on every warm tile — the Manzu (Characters) suit (1m–9m, including Aka-Dora `0m`) and the Red Dragon (Chun, `7z`). All other draws are neutral (`×1.0`). `isWarmTile` normalizes the tile first; `onPowerDraw` is unconditional (hand content is ignored) and always active.
 - She lives entirely outside the Flow economy: gauge stays pinned at `0`, never accumulates, never drains, and tier commands are ignored for her seat.
 - Contributes to Hon'itsu / Chin'itsu Manzu and Chun waits without any strategic overhead — the twist is that she simply *is* warm: no "chill" debuff or metered tradecraft exists in the implemented version.
+
+> Canonical source: [`characters/13_yuu_matsumi.md`](../characters/13_yuu_matsumi.md); implementation `engine/powers/rosters/achiga.js` (`createYuuHooks`, `isWarmTile`, `MANZU_CHUN_BIAS = 2.0`).
 
 #### 3. Shizuno Takakamo (Captain)
 
@@ -418,7 +428,7 @@ Each completed meld grants Ako a stacking +10% Flow Gauge generation for the res
 - Tier 3 (100% Flow) – Allegro Rush (Lightning Tanyao/Yakuhai): For 3 turns, draw efficiency for speed melds (Tanyao, Yakuhai) spikes by +70%. Opponents attempting to declare Riichi must pay double the Riichi stick cost (2,000 pts).
 - Tier 4 (150% Overdrive) – Grand Symphony (The Rhythmic Blitz): For 4 turns, Ako's open calling potential reaches peak efficiency without desynchronizing network turn loops:
   - Every meld called grants an immediate Turn Choke (slashing the discarded player's timer and locking their Flow gain for 1 turn).
-  - Rather than creating an illegal 15-tile Taahai hand, Ako maintains strict tile counts () while each meld adds a stacking +1 Han tempo escalation, transforming rapid open hands into lethal Mangan or Haneman finishes.
+  - Rather than creating an illegal 15-tile Taahai hand, Ako maintains strict tile counts ([unspecified] exact hand-size invariant) while each meld adds a stacking +1 Han tempo escalation, transforming rapid open hands into lethal Mangan or Haneman finishes.
 
 ### Senriyama Girls' High
 
@@ -474,7 +484,7 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
 
 - Tier 1 (25% Flow) – Sister’s Warning (Kinue's Guard): Highlights the safest tile in her hand against all declared threats for the current turn.
 - Tier 2 (50% Flow) – Kansai Push (Hiroe's Drive): Guarantees that her next 2 draws advance her hand toward Tenpai (Uke-ire), bypassing defensive locks.
-- Tier 3 (100% Flow) – Ace Vanguard Rush: Activated upon declaring Riichi. For 2 turns, winning draw weight (Tsumo) multiplies by , and opponents cannot call Chi/Pon on her discards.
+- Tier 3 (100% Flow) – Ace Vanguard Rush: Activated upon declaring Riichi. For 2 turns, winning draw weight (Tsumo) multiplies by [unspecified], and opponents cannot call Chi/Pon on her discards.
 - Tier 4 (150% Overdrive) – Unbreakable Castle of South Osaka: Combines Hiroe's firepower with Kinue's defense for 3 turns. Rather than breaking Oshihiki with total Ron bans, any deal-in she incurs is mitigated by 80% (capped at 1,000 points). Winning during this window inflicts a 50% Flow Gauge drain across all three opponents and grants an automatic +2 Han / +20 Fu bonus.
 
 ### Shiraitodai High
@@ -528,7 +538,7 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
 - **Starting hand:** the selected tiles are reserved from the full pool before the wanpai and other hands are allocated, become her 13-tile starting hand (with a normal random fill when fewer than 13 were harvested), and conserve all 136 tiles. The hand is journaled with `harvest` + `shape` actions.
 - **Repeat:** if the dealer keeps the deal / enchousen continues in All Last, the repeated hand harvests its first discards again and the next repeated All Last starting hand uses the newest 13 tiles.
 
-> Canonical source: [`characters/09_takami_shibuya.md`](characters/09_takami_shibuya.md); implementation `engine/powers/rosters/takami.js`.
+> Canonical source: [`characters/09_takami_shibuya.md`](../characters/09_takami_shibuya.md); implementation `engine/powers/rosters/takami.js`.
 
 #### 4. Awai Oohoshi (Captain & 1st-Year Monster)
 
@@ -548,3 +558,19 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
   - This delivers an 80% natural probability of entering Tenpai on Turn 1 for an authentic, rules-compliant Double Riichi (W-Riichi) declaration without violating tile conservation.
 - Tier 3 (100% Flow) – Four-Corner Multiplier (Corner Dora Bonus): Usable upon declaring Riichi/Double Riichi. Rather than rewriting memory pointers for the dead wall, Awai’s winning resolution gains an automatic additive +4 Han ("Corner Force") modifier, simulating a quadruple Ura-Dora payout without desyncing anticheat logs.
 - Tier 4 (150% Overdrive) – The Queen's Dominion (Double-Riichi Yakuman Gate): Declares Turn-1 Double Riichi with an unblockable aura: opponents' decision timers are cut to 2 seconds and open calls are disabled for 2 rotations. Her winning self-draw probability is set to 85%, delivering a Double Riichi + Ippatsu + Menzen Tsumo + Corner Force strike (Sanbaiman / Counted Yakuman).
+
+#### 5. Myeonghwa Choe (Rinkai)
+
+**Normal-Passive: Wind Specialization (Venter)**
+
+*Normal-type power: always on at full strength, no Flow cost, no tiers.*
+
+- **Opening wind triplets (hands 1–16):** every opening hand reserves three copies of her seat wind before the wanpai and other hands are dealt. In South round it also reserves three copies of the round wind (South) when distinct; a double wind is three copies total. Remaining slots are filled randomly and tile conservation is exact.
+- **Wind draw affinity:** her live draws weight all four wind kinds (`1z`–`4z`) at ×3.0.
+- **Wind God Ascendant (>16 physical hands):** once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the triplet and South round-wind guarantees are immediately overridden. Her 13-tile opening deal is then resampled with every wind weighted ×3.0 (in addition to live wind weights), regardless of whether South has arrived.
+
+**Once-per-Hanchan Activation: Windsong (`UsePower`)**
+
+- Sing to boost her luck for the rest of the current round (hand): tiles in `hairiOf(analysisHand).wait` (improving/winning draws) draw at ×2.0, stacking multiplicatively with ×3.0 wind weight. Expires next hand; the one-shot persists for the match. Sent as `{ UsePower: {} }` and broadcast as `PowerActivated` (`event_type: 'WINDSONG'`) with a cut-in, log entry and synthesized wind chime.
+
+> Canonical source: [`characters/11_myeonghwa_choe.md`](../characters/11_myeonghwa_choe.md); implementation `engine/powers/rosters/myeonghwa.js` (`WIND_DRAW_WEIGHT = 3.0`, `LUCK_BOOST = 2.0`, `ASCENSION_AFTER_HANDS = 16`).

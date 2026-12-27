@@ -7,20 +7,18 @@ A modern, fast, hot-reloading web client for Saki Superpower Riichi Mahjong, bui
 - **FluffyStuff Vector SVG Tiles**: Crisp vector tiles at any zoom level, complete with red fives and classic tile backs.
 - **Saki Character Cards**: 63 official high-resolution character cards from the anime/manga (`public/images/sakicardsv13.png`, a **23 MB** sprite sheet).
 - **Hover Zoom Preview**: Hover over any card on the table or in the lobby to inspect full character artwork, ability descriptions, and trigger conditions.
-- **Powers Guide Page**: A “How All Powers Work” button on the lobby front page opens a scrollable roster reference covering all 12 implemented powers — Flow vs Normal rules, passives, tier costs/effects, counterplay and notes.
+- **Powers Guide Page**: A “How All Powers Work” button on the lobby front page opens a scrollable roster reference covering all 13 implemented powers — Flow vs Normal rules, passives, tier costs/effects, counterplay and notes.
 - **Superpower Indicators & Gauges**: Live power status tracking (active state, meter fill, and glowing aura per character). Normal-type passives render a dashed `PASSIVE` pill instead of a meter.
 - **Responsive Mahjong Table**: CSS Grid 4-player board with 3-row discard ponds, sideways riichi discards, open melds (Chi/Pon/Kan), and center compass.
 - **Interactive Action Bar**: Click hand tiles to discard; contextual buttons for Chi, Pon, Kan, Riichi, Tsumo, Ron, and Pass.
 
 ## Requirements
 
-Node.js **22+**. This package is one of three independent npm packages — there is no
-root `package.json` and no workspaces, so install here **and** in `server/`:
+Node.js **22+**. The repository is a single **npm workspace** rooted at its top-level
+`package.json` (engine, server, web-client). Install once from the repository root:
 
 ```bash
-cd engine       && npm ci   # the client needs the engine only at runtime, via the server
-cd ../server    && npm ci
-cd ../web-client && npm ci
+npm ci
 ```
 
 ## Running the Web Client
@@ -30,8 +28,10 @@ In a terminal, from the **repository root**:
 ```bash
 node server/index.js
 ```
-The bridge server starts on port `24141` by default (override with `PORT`). If you
-change the port you must also update the `/ws` proxy target in `vite.config.ts`.
+The bridge server starts on port `24141` by default (override with `PORT`).
+`vite.config.ts` reads `PORT` / `SAKI_BRIDGE_PORT` automatically for the `/ws` proxy
+target, so no manual edit is required — set `SAKI_BRIDGE_PORT` on the dev server
+(or use the same `PORT` for both processes) if the bridge is not on 24141.
 
 ### 2. Start the Web Client Dev Server
 In another terminal:
@@ -39,7 +39,7 @@ In another terminal:
 cd web-client
 npm run dev
 ```
-Open [http://localhost:3000](http://localhost:3000) in your browser. Vite automatically proxies `/ws` requests to the bridge server on port `24141`.
+Open [http://localhost:3000](http://localhost:3000) in your browser. Vite proxies `/ws` to the bridge server on port `24141` by default, or to whichever port `PORT` / `SAKI_BRIDGE_PORT` selects in `vite.config.ts`.
 
 > `run_server.sh` / `run_server.bat` at the repo root start both processes for you.
 
@@ -63,6 +63,15 @@ aggressively — the JS bundle alone is the "small" figure, not the total.
 
 ## Testing
 
-**There are none.** This package has no test runner and no `*.test.*` files. The only
-automated gate is the `tsc` type-check inside `npm run build`, so a UI regression
-will not be caught. See `docs/known-issues.md` (KI-07).
+Vitest + jsdom runs the client suite: **12 test files**. From the repository root:
+
+```bash
+npm test --workspace web-client     # vitest run
+npm run test:watch --workspace web-client
+```
+
+The suites cover the tile model and FluffyStuff SVG rendering, the reactive store
+and socket, interaction replay, the power/UI components and powers guide, the audio
+layer, and `tsc`-checked wire types. `npm run build` runs `tsc` (strict) before Vite;
+the root `npm run test:client` runs Vitest plus the production build. See
+[`docs/guides/development.md`](../docs/guides/development.md) §5 for the test matrix.

@@ -3,6 +3,47 @@
 All notable changes to this project are recorded here for development history. The
 project is private and has no release process.
 
+## Unreleased — post-1.0.0 (December 2026)
+
+### Added
+
+- **Myeonghwa Choe** (`engine/powers/rosters/myeonghwa.js`, normal-type): "The God of
+  Wind" opens each hand with three copies of her seat wind (plus the South round wind in
+  South), weights live winds ×3.0, switches to a ×3.0 wind-weighted opening after 16
+  physical hands, and can sing **Windsong** once per hanchan for a ×2.0 luck boost on
+  improving/winning draws for the current round.
+- **Yuuki-normal** (`engine/powers/rosters/yuuki-normal.js`): a first-East-dealer normal
+  variant. Each active dealer hand rolls a standard normal Z from the seeded match RNG
+  and shapes the opening hand to the matching shanten target, with a boosted draw weight
+  that halves on each opponent call for the rest of the round.
+- **Takami Shibuya** (`engine/powers/rosters/takami.js`, normal-type): harvests her own
+  first discard of every hand into the Autumn Granary and turns the latest 13 harvested
+  tiles into her All-Last starting hand.
+- **Koromo-normal** (`engine/powers/rosters/koromo-normal.js`): Lunar Clock normal
+  variant — an 8-hand repeating lunar cycle drives draw, wait and value bias; opponent
+  calls cloud the moon down to a 50% floor; a locked Haitei anchor guarantees a winning
+  final tile below 20 live tiles, and below 14 live tiles the winning wait also gains a
+  full-moon multiplier.
+- **`UsePower` manual activation**: a top-level client message and server handler for
+  normal-type one-shot powers. Kuro sends a chosen dora to an opponent's next draw;
+  Myeonghwa uses it to sing Windsong.
+- **Windsong sound effect**: a synthesized wind-chime cue for the activation, generated in
+  `web-client/src/audio/power-sfx.ts` (no audio assets).
+- **Compact 1080p UI**: `web-client/src/styles/compact.scss` shrinks the station, badge,
+  action-bar and log layout for real 1080p viewports and smaller laptops; the large layout
+  is kept only when both dimensions are available.
+- **Documentation reorganization**: docs now live under `docs/repo/`, `docs/guides/`,
+  `docs/references/`, `docs/characters/`, `docs/plans/`, `docs/completed-plans/` and
+  `docs/artifacts/`, with a documentation/planning guide and updated cross-links.
+
+### Changed
+
+- **Kuro Matsumi rework**: Kuro now draws through a hypergeometric `D/R` dora funnel from
+  the deal through kan dora — three copies of each active dora kind and all red fives are
+  guaranteed, the fourth copy has a 50% dead-wall loss chance, and kan dora adds live-wall
+  copies after the flip. Her opening hand participates in the same funnel, opponents never
+  receive active dora or red tiles from the deal or wall, and discarding any dora or red
+  disables the power for the rest of the match.
 ## 1.0.0 — 2026-10-25
 
 First full snapshot. The engine, bridge server and web client are feature-complete

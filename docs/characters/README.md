@@ -7,12 +7,13 @@ supernatural Mahjong engine's characters.
 > concrete numbers (which do match `engine/powers/rosters/`) with illustrative
 > pseudo-code that is *not* a transcription of the shipped implementation. Treat the
 > numbers as canonical and the code blocks as sketches. The real contract is the hook
-> API in `engine/powers/index.js`; see [`../conventions.md`](../conventions.md#adding-a-character).
+> API in `engine/powers/index.js`; see [`../guides/conventions.md`](../guides/conventions.md#7-adding-a-character).
 >
-> **Coverage:** 10 of the 12 shipped powers have a spec. `saki-normal` and `yuu` do not —
-> see the gap list below.
+> **Coverage:** all 13 of the 13 shipped powers have a spec (6 Flow + 7 Normal);
+> `saki-normal` and `yuu` are documented in [12](./12_saki_miyanaga_normal.md) and
+> [13](./13_yuu_matsumi.md).
 
-Every character specification maps directly to the architecture defined in [docs/engine-design.md](../engine-design.md):
+Every character specification maps directly to the architecture defined in [docs/repo/engine-design.md](../repo/engine-design.md):
 1. **The Schrödinger’s Wall:** Dynamic weighted sampling from the finite 136-tile pool (`remainingPool`).
 2. **The Hand Trajectory DAG:** Path planning toward target archetypes with bridge tile tracking.
 3. **The 4-Phase Lifecycle Hooks:** `onPreDeal`, `onWallSetup`, `onPowerDraw`, and `onSettlement`.
@@ -40,16 +41,9 @@ Every character specification maps directly to the architecture defined in [docs
 * [08. Yuuki Kataoka (First Dealer)](./08_yuuki_kataoka_normal.md) - *Gaussian Opening Roll, 4-shanten→Tenhou Shaping, Dealer Repeats Stay Active, Dead Weight Once Dealer Ends*
 * [09. Takami Shibuya](./09_takami_shibuya.md) - *Harvest Granary, All-Last Latest-13 Starting Hand, Dealer-Repeat Harvest*
 * [10. Koromo Amae (Lunar Clock)](./10_koromo_amae_normal.md) - *8-Hand Moon Phase Cycle, Linear Illumination 0→1→0, Clouding Calls (4 = 50% floor), High-Value Dora/Yakuhai Bias, Locked Haitei Anchor Below 20 Tiles, Opponent Useless-Tile Attraction*
-
-### Implemented but not yet specified
-
-Two shipped roster modules have no specification document yet. Their behaviour is
-fully described in code and partially in `../abilities.md`:
-
-| Registry key | Roster file | What it is |
-|---|---|---|
-| `saki-normal` | `engine/powers/rosters/saki-normal.js` | Saki Miyanaga, normal-type variant — "Ridge Bias / Ridge Resonance". Always-on passive, no Flow gauge. `KAN_BIAS_WEIGHT = 4.0`; live fourth copies jump to `TENPAI_KAN_BIAS_WEIGHT = 30.0` when tenpai. |
-| `yuu` | `engine/powers/rosters/achiga.js` | Yuu Matsumi (Achiga Girls Academy) — normal-type passive boosting Manzu + Chun draws by `MANZU_CHUN_BIAS = 2.0`. |
+* [11. Myeonghwa Choe](./11_myeonghwa_choe.md) - *Wind Specialization, Seat + South Round Wind Triplets, 16-Hand Ascension to 3× Wind Opening, Windsong One-Shot Luck Boost*
+* [12. Saki Miyanaga (Normal)](./12_saki_miyanaga_normal.md) - *Ridge Bias / Ridge Resonance (Normal), Fourth-Copy Kan Magnetism (×4.0, ×30.0 at Tenpai), Pinned Rinshan, Opponent-Kan Weakness*
+* [13. Yuu Matsumi](./13_yuu_matsumi.md) - *Hot Dams (Manzu + Chun), Always-On ×2.0 Draw Bias Outside the Flow Economy*
 
 ---
 
