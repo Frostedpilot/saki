@@ -10,6 +10,4 @@ Execution plans authored by the planner for delegation to implementation subagen
 
 ## Current plans
 
-| Plan | Status | Scope |
-| --- | --- | --- |
-| [`2026-12-27-repo-stabilization-and-doc-sync.md`](2026-12-27-repo-stabilization-and-doc-sync.md) | Active | Sync drifted docs, harden link/anchor checker, add missing character specs, fix quick client/server bugs & parity gaps, stabilize `a-bunch-of-changes-` |
+*(No active plans. Completed work is recorded in [`../completed-plans/README.md`](../completed-plans/README.md).)*

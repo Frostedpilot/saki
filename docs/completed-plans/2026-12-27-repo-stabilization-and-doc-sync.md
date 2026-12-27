@@ -1,8 +1,23 @@
 # Plan: Repo Stabilization, Documentation Sync, and Quick Parity Fixes
 
+## Completion Summary
+
+- **Completed:** 2026-12-27 on branch `a-bunch-of-changes-` (local commits only; nothing pushed).
+- **Scope delivered:** WS-1 core docs/README/CI sync; WS-2 all 13 character specs (added `12_saki_miyanaga_normal.md` and `13_yuu_matsumi.md`, reconciled Saki T1–T4 and the abilities catalogue); WS-3 fragment and duplicate-anchor validation in the link checker with 16 link-checker tests; WS-4 daiminkan hooks, registry-derived power allowlist, `HOST` loopback bind with bridge port retries, collision-safe journals and client sprite aliases, plus the review repair for normal Saki's guide copy. Docs are reorganized under `docs/{repo,guides,references,plans,completed-plans,artifacts}/`, and the pre-existing December work (Myeonghwa Choe engine/server/client, Windsong SFX, compact 1080p UI) is committed.
+- **`.opencode/` and `opencode.json` cleanup:** intentional and kept. The tracked canonical skill inventory is `.agents/skills` plus `skills-lock.json` (16 locked skills, all present, no `impeccable`); `.opencode/` held only an unlocked OpenCode-specific copy of the impeccable skill/command and `opencode.json` only configured the OpenCode Playwright MCP. No repository script, test, doc link or CI step depends on them.
+- **Verification (pre-archive HEAD `c7b0358`):** `npm run check` exit 0 — Prettier clean; ESLint clean; engine 581/581 + selftest 48 checks; server 216/216; scripts 19/19 (16 check-links + 3 verify-journal); client 12 files / 306 tests; tsc + Vite build succeeded; links OK (156 relative links across 40 files, 28 local anchors, 40 distinct titles, no dead anchors or duplicate explicit anchors). `npm run smoke` exit 0 — deterministic seed 42 East 1 hand ran to TSUMO P1 30符3飜 4000点, final scores 23000/29000/24000/24000. `git diff --check` clean. `npm run links` re-run exit 0 after archival.
+- **Commits on `a-bunch-of-changes-`:**
+  - `af46a92` — feat: add Myeonghwa Choe power, Windsong SFX and compact 1080p UI
+  - `cc32072` — docs: reorganize documentation tree and sync it with shipped behaviour
+  - `418e17f` — fix: harden markdown link checker for fragments and duplicate anchors
+  - `1ba5376` — fix: close server/client power parity and reliability gaps
+  - `c7b0358` — chore: remove redundant OpenCode skill copy and config
+  - Archival commit — docs: archive the repository stabilization plan (this file's move and summary, plus both plan indexes)
+- **Follow-ups:** No new plans were spun out. The deferred items in §4 Out of Scope (reconnect/session resume `KI-25`/`KI-26`, offline CLI power unification, large-file modularization, further audio/asset optimization, remaining design-intent powers, real MJAI subprocess integration) remain future work; open structural risks stay in [`../repo/known-issues.md`](../repo/known-issues.md).
+
 - **Date:** 2026-12-27
 - **Branch:** `a-bunch-of-changes-`
-- **Status:** Active (ready for subagent delegation)
+- **Status:** Completed (archived 2026-12-27)
 - **Author:** Main Planner
 
 ---

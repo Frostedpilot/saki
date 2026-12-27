@@ -10,4 +10,6 @@ Archive of finished implementation plans moved from [`../plans/`](../plans/) aft
 
 ## Archive
 
-*(No completed plans archived yet.)*
+| Plan | Completed | Scope / summary |
+| --- | --- | --- |
+| [`2026-12-27-repo-stabilization-and-doc-sync.md`](2026-12-27-repo-stabilization-and-doc-sync.md) | 2026-12-27 | Repo stabilization, documentation sync and quick parity fixes: docs reorganized under `docs/{repo,guides,references,plans,completed-plans,artifacts}/`; all 13 shipped powers documented; link checker hardened for fragments and duplicate anchors; daiminkan/journal/HOST/allowlist/sprite parity fixes; Myeonghwa, Windsong audio and compact 1080p UI committed. Verified with `npm run check` and `npm run smoke`. |
