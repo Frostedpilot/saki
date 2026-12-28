@@ -455,10 +455,6 @@ function shapeHand(state, seat, shape) {
     shapeGaussianHand(state, seat, shape);
     return;
   }
-  if (shape && shape.mode === 'weighted') {
-    shapeWeightedHand(state, seat, shape);
-    return;
-  }
   if (shape && (shape.mode === 'identity' || shape.mode === 'harvest')) return;
   const player = state.players[seat];
   const oldHand = [...player.hand];
@@ -505,46 +501,10 @@ function shapeHand(state, seat, shape) {
   }
 }
 
-// Phase 0 weighted reshape (Myeonghwa's >16-hand wind bias): return the
-// seat's normally dealt 13 tiles to the pool, then resample the same 13 slots
-// with `shape.weights` (tile kind/code -> multiplier, default weight otherwise).
-// Only the seat's old hand plus the live pool are touched, so replay's atomic
-// shape action reproduces the hand without knowing the weights.
-function weightedWeightFn(shape) {
-  const table = shape && shape.weights && typeof shape.weights === 'object' ? shape.weights : {};
-  const fallback = shape && Number.isFinite(shape.defaultWeight) ? shape.defaultWeight : 1.0;
-  return (tile) => {
-    const n = norm(tile);
-    const raw = Object.prototype.hasOwnProperty.call(table, tile) ? table[tile] : table[n];
-    return typeof raw === 'number' && Number.isFinite(raw) && raw >= 0 ? raw : fallback;
-  };
-}
-
-function shapeWeightedHand(state, seat, shape) {
-  const player = state.players[seat];
-  const oldHand = [...player.hand];
-  if (!player || !oldHand.length || !state.pool) return false;
-  returnTiles(state.pool, oldHand);
-  const weightOf = weightedWeightFn(shape);
-  const nextHand = [];
-  for (let i = 0; i < oldHand.length; i++) {
-    let tile = state.pool.sample(weightOf);
-    if (tile === null) tile = state.pool.sample();
-    if (tile === null) {
-      returnTiles(state.pool, nextHand);
-      for (const t of oldHand) state.pool.decrement(t);
-      return false;
-    }
-    nextHand.push(tile);
-  }
-  player.hand = nextHand;
-  return true;
-}
-
 // Phase 0+1 combined helper: deal 13 tiles per seat from the pool. Roster
 // onPreDeal hooks may leave a `dealShape` request (Yuuki's T4 deal is shaped
-// toward a fast simple/East hand; Myeonghwa's >16-hand wind bias); the shape
-// runs after all seats are dealt so it cannot bias another seat's deal.
+// toward a fast simple/East hand); the shape runs after all seats are dealt so
+// it cannot bias another seat's deal.
 function dealHands(state) {
   const need = state.players.map((p) => {
     const shape = state.dealShape && state.dealShape[p.seat];

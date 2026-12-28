@@ -27,5 +27,6 @@ loadRoster('kuro', () => require('../engine/powers/rosters/kuro').createKuroHook
 loadRoster('yuuki-normal', () => require('../engine/powers/rosters/yuuki-normal').createYuukiNormalHooks);
 loadRoster('takami', () => require('../engine/powers/rosters/takami').createTakamiHooks);
 loadRoster('myeonghwa', () => require('../engine/powers/rosters/myeonghwa').createMyeonghwaHooks);
+loadRoster('suzu', () => require('../engine/powers/rosters/suzu').createSuzuHooks);
 
 module.exports = { ROSTERS, loadRoster };

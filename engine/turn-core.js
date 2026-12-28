@@ -17,7 +17,7 @@
 // a pon/kan tie). Keeping one definition here is what makes phase 4 — a shared
 // `playHand(adapter)` — possible without re-deriving the rules.
 const { norm, same } = require('./tiles');
-const { tryRon, chiOptions } = require('./helpers');
+const { tryRon, chiOptions, matchChiOption } = require('./helpers');
 const { RULES } = require('./rules-config');
 
 // Turn-start bookkeeping. Both drivers ask the same questions before a draw:
@@ -109,9 +109,13 @@ function ponOptions(hand, tile) {
 //
 //   ron       tryRon result when the seat may ron, else null
 //   ronBlocked tryRon result when the seat was furiten (for the CLI's log)
+//   ronDenied tryRon result when the shape/window failed the yaku floor or
+//             the caller's ronPredicate (for the bridge's diagnostics)
 //   pon       array of hand-tile pairs, or null
 //   daiminkan true when the same seat has three copies and the kan budget allows
-//   chi       rank pairs from helpers.chiOptions, or null (shimocha only)
+//   chi       arrays of ACTUAL hand tile codes from helpers.chiOptions, or
+//             null (shimocha only). Red 0m and normal 5m stay distinct; the
+//             server serializes these codes directly with sakiToTile.
 //
 // `scoreCtxFor(seat)` builds the scoring context; it is required unless
 // `ron: false`, which the CLI uses for its second pass after collectRon has
@@ -148,10 +152,14 @@ function callCandidates(input) {
 
     let ron = null;
     let ronBlocked = null;
+    let ronDenied = null;
     if (wantRon) {
       const att = tryRon(qp, tile, input.scoreCtxFor(seat), players, dead, { chankan, minHan });
-      if (att.win && (!ronPredicate || ronPredicate(att, seat, qp))) ron = att;
-      else if (att.blocked) ronBlocked = att;
+      if (att.win) {
+        if (!ronPredicate || ronPredicate(att, seat, qp)) ron = att;
+        else ronDenied = { ...att, reason: 'predicate' };
+      } else if (att.blocked) ronBlocked = att;
+      else if (att.reason === 'no-yaku' || att.reason === 'below-minHan') ronDenied = att;
     }
 
     let pon = null;
@@ -170,7 +178,7 @@ function callCandidates(input) {
       }
     }
 
-    out.push({ seat, qp, ron, ronBlocked, pon, daiminkan, chi });
+    out.push({ seat, qp, ron, ronBlocked, ronDenied, pon, daiminkan, chi });
   }
   return out;
 }
@@ -221,7 +229,17 @@ function arbitrateCalls({ from, candidates, responses }) {
   if (chiClaim) {
     const candidate = bySeat.get(chiClaim.seat);
     let chosen = chiClaim.tiles;
-    if (!Array.isArray(chosen) || chosen.length !== 2) chosen = candidate.chi[0];
+    if (!Array.isArray(chosen) || chosen.length !== 2) {
+      chosen = candidate.chi[0];
+    } else {
+      // Resolve to the canonical physical option. This preserves 0m vs 5m and
+      // still accepts legacy bare-rank CPU claims when unambiguous. A supplied
+      // pair that is not a legal option is never silently replaced with a
+      // different (possibly red/plain) physical pair.
+      const matched = matchChiOption(candidate.chi, chosen);
+      if (!matched) return { type: null, passers };
+      chosen = matched;
+    }
     return { type: 'chi', seat: chiClaim.seat, tiles: chosen, passers };
   }
 

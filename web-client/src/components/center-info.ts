@@ -58,7 +58,12 @@ export function renderCenterInfo(props: CenterInfoProps): TemplateResult {
     const hasRiichi = props.riichiSeats?.[seat] ?? false;
 
     return html`
-      <div class="board-center__score-bar board-center__score-bar--${pos} ${isTurn ? 'is-active' : ''}">
+      <div
+        class="board-center__score-bar board-center__score-bar--${pos} ${
+          pos === 'left' || pos === 'right' ? 'board-center__score-bar--side' : ''
+        } ${isTurn ? 'is-active' : ''}"
+        data-seat="${seat}"
+      >
         <span class="board-center__wind ${isDealer ? 'is-dealer' : ''}"> ${WIND_KANJI[wind] || wind.charAt(0)} </span>
         <span class="board-center__score">${score}</span>
         ${hasRiichi ? html`<span class="board-center__riichi-pip"></span>` : ''}

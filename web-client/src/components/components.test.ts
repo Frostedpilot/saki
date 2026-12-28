@@ -150,6 +150,22 @@ describe('renderMelds', () => {
     }
   });
 
+  test('four melds (worst case: four kans) keep every set and tile for every seat', () => {
+    const fourKans = [
+      { callType: 'Ankan', tiles: [tile(0), tile(0), tile(0), tile(0)], calledIndex: -1 },
+      { callType: 'Kakan', tiles: [tile(1), tile(1), tile(1), tile(1)], calledIndex: 3 },
+      { callType: 'Kakan', tiles: [tile(2), tile(2), tile(2), tile(2)], calledIndex: 3 },
+      { callType: 'Ankan', tiles: [tile(3), tile(3), tile(3), tile(3)], calledIndex: -1 },
+    ];
+    for (const p of ['bottom', 'top', 'left', 'right'] as MeldPlacement[]) {
+      const host = mount(renderMelds(fourKans as any, undefined, p));
+      expect(host.querySelectorAll('.meld-set').length, p).toBe(4);
+      expect(host.querySelectorAll('.meld-set__slot').length, p).toBe(16);
+      // Two called tiles (the kakans) are sideways; the two concealed kans are not.
+      expect(host.querySelectorAll('.meld-set__slot.is-rotated').length, p).toBe(2);
+    }
+  });
+
   test('melds render without a store', () => {
     // The store is optional; a missing one must not throw or mark anything special.
     const host = mount(renderMelds([pon()]));
@@ -320,6 +336,7 @@ describe('renderSakiCard', () => {
       ['teru', 'miyanaga-teru'],
       ['toki', 'onjouji-toki'],
       ['myeonghwa', 'choe-myeonghwa'],
+      ['suzu', 'ueshige-suzu'],
     ];
     for (const [id, cls] of cases) {
       const host = mount(renderSakiCard({ character: id }));
@@ -414,6 +431,15 @@ describe('renderSakiCard', () => {
       const previewSprite = previewClasses.find((cls) => spriteClasses.has(cls));
       expect(previewSprite, `power key ${entry.key} preview must resolve to the same sprite class`).toBe(sprite);
     }
+  });
+
+  test('Suzu Ueshige maps to the Himematsu sprite with a descriptive title', () => {
+    const host = mount(renderSakiCard({ character: 'suzu', preview: true }));
+    expect(host.querySelector('.saki-card')!.className).toContain('ueshige-suzu');
+    expect(host.querySelector('.saki-card-preview')!.className).toContain('ueshige-suzu');
+    const wrapper = host.querySelector('.saki-card-wrapper')!;
+    expect(wrapper.getAttribute('title')).toBe('Suzu Ueshige — Explosion [Normal]');
+    expect(wrapper.getAttribute('aria-label')).toBe('Suzu Ueshige — Explosion [Normal]');
   });
 
   test('an unknown id is used verbatim rather than dropped', () => {

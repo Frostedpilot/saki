@@ -105,7 +105,7 @@ saki/
 │   │   ├── awakening.js     Awakening Curve + Riichi Table Pressure
 │   │   ├── nodokaEval.js    "Nodocchi" EV / tenpai evaluator
 │   │   ├── mjaiAdapter.js   pluggable evaluator interface (MJAI bots)
-│   │   └── rosters/         one file per character power (13 shipped)
+│   │   └── rosters/         one file per character power (14 shipped)
 │   └── tests/               37 *.test.js, node:test
 │
 ├── scripts/
@@ -193,7 +193,7 @@ how to store artifacts).
 | [`docs/repo/known-issues.md`](docs/repo/known-issues.md) | Structural fragility register + doc rot |
 | [`docs/repo/architecture-comparison.md`](docs/repo/architecture-comparison.md) | Why this design over the upstream Elixir/Rust/Z3 engine |
 | [`docs/characters/`](docs/characters/README.md) | Per-character specs — **canonical for implemented characters** |
-| [`docs/references/abilities.md`](docs/references/abilities.md) | All character powers — 13 implemented, ~18 design intent |
+| [`docs/references/abilities.md`](docs/references/abilities.md) | All character powers — 14 implemented, ~18 design intent |
 | [`docs/references/saki-characters.md`](docs/references/saki-characters.md) | Franchise lore / full cast reference |
 | [`docs/references/reference-riichi-advanced.md`](docs/references/reference-riichi-advanced.md) | Notes on the upstream reference engine (needs `reference/`) |
 
@@ -206,6 +206,6 @@ format check, lint, the full test suite, a CLI smoke check and the link check), 
 it is reproducible locally with one command (`npm run check`). The engine is a single npm
 workspace across all three packages. There is no release process.
 
-Character coverage is the main remaining gap: **13 powers implemented out of ~28
+Character coverage is the main remaining gap: **14 powers implemented out of ~28
 documented**. The structural risks that are still open, and the documentation-rot
 register, live in [`docs/repo/known-issues.md`](docs/repo/known-issues.md).

@@ -254,8 +254,15 @@ suukaikan check, rinshan draw `dead[rinshanIdx++]`, rinshan tsumo check with
   works. Karaten (all copies visible) still counts as tenpai for ryukyoku.
 - `isDiscardFuriten`: any wait present (normalized) in own discards,
   including called tiles removed from the visible river (`calledDiscards`).
+- `furitenReason(player, waits)`: `'temp'` if `tempFuriten` is set (includes
+  permanent riichi furiten), else `'discard'` for any wait in own
+  discards/called discards, else `null`. It is the single source for
+  `TileDrawn.furiten_reason` and the bridge's ron-block logs.
 - `tryRon`: score the discard → require yaku (`han>=minHan` or yakuman) →
   recompute waits → `tempFuriten` blocks → discard furiten blocks → else win.
+  A failed attempt now also carries a diagnostic `reason`
+  (`'noten' | 'no-yaku' | 'below-minHan' | 'temp' | 'discard'`) and, once the
+  shape is complete, `waits`; `blocked:true` remains reserved for furiten.
 - Temp furiten is set when a human passes an available ron in
   `collectRon` (`engine/game.js`), or when any player with a valid ron claim
   responds Pass in the server call window (`Table.resolveCallWindow`). It is
@@ -282,14 +289,41 @@ suukaikan check, rinshan draw `dead[rinshanIdx++]`, rinshan tsumo check with
   (bots: ron always, daiminkan 0.25, pon via `botWantsCall(shantenGain)`,
   chi 0.35), then arbitrate **Ron > Pon/Daiminkan > Chi**. Passing a ron sets
   `tempFuriten`.
+- Diagnostics: `Table.resolveCallWindow` logs one `[bridge]` line per affected
+  seat per window. `ron blocked P<n> on <tile>: reason=discard furiten` /
+  `reason=temp furiten` includes waits, matching discards, full
+  discards/calledDiscards and tempFuriten/riichi; `ron not offered` covers
+  `reason=no-yaku`, `reason=below minHan` (han/minHan/yakuman/yaku list) and
+  `reason=predicate`. Marking a passer logs `temp furiten set for P<n>`.
+  `callCandidates` exposes these as `ronBlocked` / `ronDenied`.
 
 ### 6.3 Pon / chi priority and kuikae
 
 - The pon loop runs `k=1..3` and stops at the first claim; chi is only offered
   to `nx=(turn+1)%4` (kamicha) **if no pon claimed**. Riichi seats are skipped
   for both.
-- `chiOptions(hand, tile)` (`engine/helpers.js`): honors and aka `0x` excluded;
-  returns rank pairs for ryanmen/kanchan/penchan shapes.
+- `chiOptions(hand, tile)` (`engine/helpers.js`): honors excluded; returns
+  every legal pair of **actual concealed hand tile codes** for
+  ryanmen/kanchan/penchan shapes. Red `0x` is not folded into normal `5x`: a
+  hand holding both `5m` and `0m` offers `['4m','5m']` and `['4m','0m']` for a
+  `6m` discard. Only identical code pairs are deduplicated; option order is
+  independent of hand order (normal five before red). Callers (CLI CPU/human
+  chi, `turn-core.callCandidates`/`arbitrateCalls`, server) keep these codes.
+- `matchChiOption(options, chosen)` resolves a claimed pair against those
+  options without `norm()`: exact raw codes are matched order-insensitively
+  and canonicalized. Legacy unambiguous bare ranks (old CPU `[2,3]`) still
+  work; an ambiguous bare five claim is rejected rather than guessing.
+  `arbitrateCalls` never substitutes a different (e.g. red/plain) option for
+  an invalid supplied pair.
+- Server `CallAvailable.Chi.options` serializes each actual-code pair with
+  `sakiToTile`, so normal five is `{index:4,red_dora:false}` and red five is
+  `{index:4,red_dora:true}` (e.g. `[[4m,5m],[4m,0m]]` for a `6m` discard).
+  `doOpenChi` validates against the actual options, then removes exactly the
+  matched physical codes by raw string equality (`'0m'` never consumes `'5m'`),
+  pre-resolving both indices before mutating. Meld, `PlayerCalled` tiles,
+  `HandUpdated` and the journal all carry the chosen raw codes. Kuikae still
+  uses normalized ranks (`4m+5m` and `4m+0m` both ban `3m` and `6m` for a 6m
+  chi).
 - Pon meld: 2 hand copies + discard; chi meld: 2 hand tiles + discard; in both
   cases the discard is popped from the discarder's river and `callsMade++`,
   ippatsu cleared.

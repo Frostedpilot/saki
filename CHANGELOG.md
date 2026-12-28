@@ -7,10 +7,18 @@ project is private and has no release process.
 
 ### Added
 
+- **Suzu Ueshige** (`engine/powers/rosters/suzu.js`, normal-type): "Explosion — 6–9
+  Surge / Junchan–Chanta". Starts dormant with every draw at ×1.0 and accumulates the
+  points won by other players across the match (Ron, Tsumo, each Double Ron winner,
+  Nagashi Mangan); once that total strictly exceeds 30,000 her passive activates
+  permanently. Active draws boost 6–9 tiles ×2.0 (×4.0 when the tile advances her hand)
+  and add a ×2.0 / ×3.0 Junchan or Chanta completion surge at 1-shanten / tenpai on
+  needed tiles, stacking to ×8.0 / ×12.0 on 7–9 tiles while `6` caps at ×4.0.
 - **Myeonghwa Choe** (`engine/powers/rosters/myeonghwa.js`, normal-type): "The God of
   Wind" opens each hand with three copies of her seat wind (plus the South round wind in
-  South), weights live winds ×3.0, switches to a ×3.0 wind-weighted opening after 16
-  physical hands, and can sing **Windsong** once per hanchan for a ×2.0 luck boost on
+  South before hand 17). From physical hand 17 her Wind God Ascendant keeps the
+  seat-wind triplet, drops the South round-wind ability, and weights every live wind draw
+  ×3.0; she can sing **Windsong** once per hanchan for a ×2.0 luck boost on
   improving/winning draws for the current round.
 - **Yuuki-normal** (`engine/powers/rosters/yuuki-normal.js`): a first-East-dealer normal
   variant. Each active dealer hand rolls a standard normal Z from the seeded match RNG
@@ -44,6 +52,31 @@ project is private and has no release process.
   copies after the flip. Her opening hand participates in the same funnel, opponents never
   receive active dora or red tiles from the deal or wall, and discarding any dora or red
   disables the power for the rest of the match.
+
+### Fixed
+
+- **Chi normal five vs red five**: chi options now carry the actual concealed hand
+  tiles through `engine/helpers.js`, `engine/turn-core.js` and the server call window.
+  A hand holding both `5m` and `0m` offers two distinct choices (`CHI 4m5m` and
+  `CHI 4m0m 赤5`), the server validates and consumes exactly the chosen physical tile,
+  and red-five chi no longer collapses into the normal five.
+- **Furiten and ron diagnostics**: `TileDrawn` now carries the optional
+  `furiten_reason` (`discard` / `temp` / `null`), the bridge logs why a ron was blocked
+  or not offered (discard furiten, temporary furiten, no-yaku, below-minHan, predicate)
+  and when a passer becomes temporarily furiten, and the client shows a persistent
+  **FURITEN** badge with the reason, tooltip/aria explanation and transition-only HUD
+  logs. Client RON rendering and click-through were audited and pinned with regression
+  tests; no legal non-furiten ron suppression was reproducible on the backend.
+- **Table layout and HUD overlap**: the center panel now reserves dedicated score bands
+  around the dora/dead wall, called melds use the 0.7× compact format and sit at each
+  calling player's right corner (top-left for the top seat, top-right for the right seat,
+  bottom-left for the left seat, bottom-right for the bottom seat), with the first meld
+  at the corner and later melds continuing inward along the edge (the bottom row extends
+  leftward). Own bottom melds stay clear of the action bar/furiten badge, the expanded
+  game log is constrained to the side gutter, left/right concealed hands use rotated
+  landscape backs, and the HUD/action-bar/wait-hint stack was made responsive across
+  1920×1080, 1440×900, 1280×720 and 945×872 worst-case states.
+
 ## 1.0.0 — 2026-10-25
 
 First full snapshot. The engine, bridge server and web client are feature-complete

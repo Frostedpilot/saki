@@ -1,6 +1,14 @@
 export type { ProtocolTile } from '../tiles/tile-utils';
 import type { ProtocolTile } from '../tiles/tile-utils';
 
+/**
+ * Why the server reports our seat as furiten.
+ * - 'discard': one of our winning waits is in our own discard river.
+ * - 'temp': we passed on an available Ron. The server also uses this for the
+ *   permanent riichi furiten, because a riichi passer never clears.
+ */
+export type FuritenReason = 'discard' | 'temp';
+
 export interface RoomSeatHuman {
   kind: 'human';
   name: string;
@@ -48,6 +56,8 @@ export interface TileDrawnEvent {
   can_tsumo_reason?: string | null;
   can_riichi: boolean;
   is_furiten: boolean;
+  /** 'discard' | 'temp' | null; optional so older bridges without the field still work. */
+  furiten_reason?: FuritenReason | null;
 }
 
 export interface OtherPlayerDrewEvent {

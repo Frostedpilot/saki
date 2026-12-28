@@ -147,7 +147,7 @@ Enforced in `server/index.js`; violations return `{ Error: { code, message } }`:
 
 `SetPowers` must arrive **before** `StartGame` — the roster is assigned at game
 creation. `power_seats` is a 4-element array of roster keys
-(`saki`, `saki-normal`, `koromo`, `koromo-normal`, `hisa`, `yuuki`, `yuuki-normal`, `mako`, `nodoka`, `yuu`, `kuro`, `takami`, `myeonghwa`, `none`),
+(`saki`, `saki-normal`, `koromo`, `koromo-normal`, `hisa`, `yuuki`, `yuuki-normal`, `mako`, `nodoka`, `yuu`, `kuro`, `takami`, `myeonghwa`, `suzu`, `none`),
 positionally mapped to seats 0–3. The accepted set is the `ROSTERS` registry in
 `server/rosters.js` plus `none` (a blank or missing entry also means `none`); an unknown
 key is replaced with `none` and reported with `InvalidPower`. The room pre-fills it with
@@ -172,16 +172,32 @@ type ServerMessage =
 | Event | Payload highlights |
 | --- | --- |
 | `GameStarted` | `seat_wind`, `hand` (your 13), `scores`, `round_wind`, `dora_indicators`, `round_number`, `total_rounds`, `honba`, `riichi_sticks`, `three_player`, `nuki_dora` |
-| `TileDrawn` | `tile`, `remaining_tiles`, `can_tsumo`, `can_riichi`, `is_furiten` |
+| `TileDrawn` | `tile`, `remaining_tiles`, `can_tsumo`, `can_riichi`, `is_furiten`, `furiten_reason?` |
 | `OtherPlayerDrew` | `player`, `remaining_tiles` |
 | `TileDiscarded` | `player`, `tile`, `is_tsumogiri?`, `hand_index?` |
-| `CallAvailable` | `tile`, `discarder`, `calls: string[]` (e.g. `['Chi','Pon','Daiminkan','Ron']`) |
+| `CallAvailable` | `tile`, `discarder`, `calls`: strings such as `'Ron'`/`'Daiminkan'` and shaped options `{Pon:{options:ProtocolTile[][]}}`, `{Chi:{options:ProtocolTile[][]}}` |
 | `PlayerCalled` | `player`, `call_type`, `called_tile`, `tiles`, `from_player?` |
 | `DoraIndicatorsUpdated` | `dora_indicators` (after a kan) |
 | `PlayerRiichi` | `player`, `scores`, `riichi_sticks` |
 | `HandUpdated` | `hand` |
 | `RoundWon` | `winner`, `loser?`, `winning_tile`, `scores`, `yaku_list`, `han`, `fu`, `score_points`, `rank?`, `uradora_indicators?`, `riichi_sticks?`, `honba?`, `honba_points?`, `player_hands?` |
 | `RoundDraw` | `scores`, `reason`, `tenpai?`, `riichi_sticks?`, `declarer?` |
+
+`TileDrawn.is_furiten` is true for both discard furiten (any current
+winning-shape wait in own discards or called discards) and temporary/passed-ron
+furiten (permanent while in riichi). Server-emitted `TileDrawn` also carries the
+optional additive field `furiten_reason`: `'discard'`, `'temp'` or `null`
+(`'temp'` wins when both apply). It is not a new event variant; producers that
+omit it leave the key absent. The reason is computed at draw time from the
+13-tile concealed hand.
+
+`CallAvailable.Chi.options` lists each legal chi as a pair of actual hand
+`ProtocolTile`s. A red five is `{index: 4, red_dora: true}` and a normal five
+is `{index: 4, red_dora: false}`, so a hand holding both gets two distinct
+options for the same sequence. `Action.Chi.tiles` must echo one offered pair
+in `ProtocolTile` form; the server matches the physical red/plain tile, not
+just its rank. `CallAvailable.Pon.options` is likewise an array of physical
+hand-tile pairs.
 | `SuperpowerIndicator` | **Saki extension** — see below |
 | `PowerActivated` | **Saki extension** — `player`, `power`, `tier?`, `event_type?` |
 
@@ -216,9 +232,14 @@ Two power types, distinguished by `type` (`docs/references/abilities.md` has the
   sends `round(flow / 150 * 100)` (so Flow 50 shows as `gauge: 33`). The client treats
   it as a percentage (`web-client/src/components/power-badge.ts` clamps it to 0..100
   and compares tiers via `gauge >= round(cost / 150 * 100)`); it is not raw Flow.
-- **`normal`** — always-on passive. No gauge, no tiers. **`gauge` is `null`** and the
+- **`normal`** — passive. No gauge, no tiers. **`gauge` is `null`** and the
   client renders a dashed `PASSIVE` pill instead of a meter
-  (`web-client/src/components/power-badge.ts`).
+  (`web-client/src/components/power-badge.ts`). Roster-specific feedback rides in
+  `description` (`getHudAdvice`) and `status` (`getStatus`): for example Suzu Ueshige
+  (`power: 'suzu'`) reports `Inactive — N/30,000 opponent points` while dormant and
+  switches to `Active — 6-9 Surge` (or her current Junchan/Chanta mode) once her passive
+  awakens. A normal power may therefore start with `active: false` and flip to `true`
+  without any `PowerActivated` event.
 
 Getting this wrong is the easiest client bug to make: `gauge: null` vs `gauge: 0` are
 different states, and `armed_tier: 0` means *no tier armed*, not *tier zero*.

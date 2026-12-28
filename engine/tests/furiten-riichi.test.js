@@ -107,3 +107,64 @@ test('an own call clears temporary furiten, but riichi permanent furiten survive
     assert.equal(r.tempFuriten, true, `riichi permanent furiten survives ${JSON.stringify(over)}`);
   }
 });
+
+// ---- diagnostics contract: failed ron attempts carry a reason + waits ----
+const openNoYaku = () => ({
+  hand: ['1m', '2m', '3m', '4m', '5m', '3z', '3z'],
+  melds: [
+    { tiles: ['2p', '3p', '4p'], open: true, type: 'chi' },
+    { tiles: ['6s', '7s', '8s'], open: true, type: 'chi' },
+  ],
+  discards: [],
+  tempFuriten: false,
+});
+
+test('tryRon reports no-yaku with the winning-shape waits (not a furiten block)', () => {
+  const p = openNoYaku();
+  const att = H.tryRon(p, '3m', C({}), plist(p), []);
+  assert.equal(att.win, false);
+  assert.equal(att.blocked, undefined, 'not furiten: no-yaku is a separate reason');
+  assert.equal(att.reason, 'no-yaku');
+  assert.equal(att.r.isAgari, true);
+  assert.equal(att.r.han, 0);
+  assert.deepEqual(att.waits.sort(), ['3m', '6m']);
+});
+
+test('tryRon reports below-minHan (shibari) separately from no-yaku, and houtei clears the floor', () => {
+  const p = openNoYaku();
+  const shibari = H.tryRon(p, '3m', C({ lastFlag: true }), plist(p), [], { minHan: 2 });
+  assert.equal(shibari.win, false);
+  assert.equal(shibari.blocked, undefined);
+  assert.equal(shibari.reason, 'below-minHan');
+  assert.equal(shibari.minHan, 2);
+  assert.equal(shibari.r.han, 1, 'houtei is a real yaku, just short of the enchousen floor');
+  assert.ok(shibari.waits.includes('3m'));
+
+  const legal = H.tryRon(p, '3m', C({ lastFlag: true }), plist(p), [], { minHan: 1 });
+  assert.equal(legal.win, true, 'the same hand is a legal houtei ron outside overtime');
+  assert.ok(legal.r.yaku['河底撈魚']);
+});
+
+test('tryRon reports noten for an incomplete shape, and furiten attempts keep their waits', () => {
+  const p = openNoYaku();
+  const noten = H.tryRon(p, '9s', C({}), plist(p), []);
+  assert.equal(noten.win, false);
+  assert.equal(noten.reason, 'noten');
+  assert.equal(noten.blocked, undefined);
+
+  const discardFuri = mkP({ discards: ['3p'] });
+  const blocked = H.tryRon(discardFuri, '3p', C({}), plist(discardFuri), []);
+  assert.equal(blocked.reason, 'discard');
+  assert.equal(blocked.blocked, true);
+  assert.ok(blocked.waits.includes('3p'));
+});
+
+test('furitenReason: temp takes precedence, then discard, else null', () => {
+  const waits = ['3p'];
+  assert.equal(H.furitenReason(mkP({}), waits), null);
+  assert.equal(H.furitenReason(mkP({ discards: ['3p'] }), waits), 'discard');
+  assert.equal(H.furitenReason(mkP({ calledDiscards: ['0p'], discards: [] }), ['5p']), 'discard');
+  assert.equal(H.furitenReason(mkP({ tempFuriten: true }), waits), 'temp');
+  assert.equal(H.furitenReason(mkP({ tempFuriten: true, discards: ['3p'] }), waits), 'temp');
+  assert.equal(H.furitenReason(mkP({ tempFuriten: true }), ['9m', '1z']), 'temp', 'temp blocks regardless of waits');
+});

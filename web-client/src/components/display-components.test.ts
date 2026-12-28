@@ -73,6 +73,36 @@ describe('renderCenterInfo', () => {
     }
   });
 
+  test('score bars are direct children of the center grid, outside the dora block', () => {
+    const host = mount(renderCenterInfo(centerProps()));
+    const center = host.querySelector('.board-center')!;
+    const inner = center.querySelector(':scope > .board-center__inner')!;
+    expect(inner.querySelector('.board-center__score-bar')).toBeNull();
+    expect(inner.querySelector('.board-center__dora-tiles')).not.toBeNull();
+    for (const p of ['bottom', 'right', 'top', 'left']) {
+      expect(bar(host, p).parentElement).toBe(center);
+    }
+  });
+
+  test('left and right score bars are marked as side bars for their rotated bands', () => {
+    const host = mount(renderCenterInfo(centerProps()));
+    for (const p of ['left', 'right']) {
+      expect(bar(host, p).className).toContain('board-center__score-bar--side');
+    }
+    for (const p of ['top', 'bottom']) {
+      expect(bar(host, p).className).not.toContain('board-center__score-bar--side');
+    }
+  });
+
+  test('each score bar records its absolute seat for seat mapping checks', () => {
+    const host = mount(renderCenterInfo(centerProps({ yourSeat: 2 })));
+    // yourSeat 2 -> bottom=2, right=3, top=0, left=1
+    expect(bar(host, 'bottom').getAttribute('data-seat')).toBe('2');
+    expect(bar(host, 'right').getAttribute('data-seat')).toBe('3');
+    expect(bar(host, 'top').getAttribute('data-seat')).toBe('0');
+    expect(bar(host, 'left').getAttribute('data-seat')).toBe('1');
+  });
+
   test('the dealer is shown as East and marked', () => {
     const host = mount(renderCenterInfo(centerProps({ dealerSeat: 0, yourSeat: 0 })));
     expect(bar(host, 'bottom').querySelector('.board-center__wind')!.className).toContain('is-dealer');

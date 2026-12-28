@@ -30,7 +30,7 @@ Every seat is a Saki character whose supernatural power rewrites the wall throug
 ## Capabilities and Constraints
 
 - Protocol v6 client for the existing bridge; no server session resume, so a dropped connection returns the player to the lobby with an explanation toast.
-- 13 implemented character powers across Flow and Normal types (tier costs, passives, activation banners, per-seat gauges/pills); the powers guide covers all 13.
+- 14 implemented character powers across Flow and Normal types (tier costs, passives, activation banners, per-seat gauges/pills); the powers guide covers all 14.
 - Full hanchan tables with all five abortive draws, nagashi mangan, agari-yame/enchousen; oka/uma standings are computed client-side from raw wire scores.
 - Client is Vite + lit-html + strict TypeScript + SCSS; Vitest client tests plus `tsc`; art is a 23 MB Saki character card sprite sheet (`public/images/sakicardsv13.png`) and FluffyStuff SVG tile sheet (`src/assets/fluffy-stuff.svg`).
 - Undecided: friend-session hosting/deployment; whether touch/mobile support is required; whether the ~18 documented design-intent powers become roadmap work.
@@ -43,8 +43,8 @@ Every seat is a Saki character whose supernatural power rewrites the wall throug
 
 ## Evidence on Hand
 
-- Canonical character specs: `docs/characters/` (all 13 shipped powers, `01_`–`13_`).
-- Reference docs: `docs/references/abilities.md` (13 implemented + ~18 design intent), `docs/repo/protocol.md`, `docs/repo/engine-design.md`, `docs/repo/known-issues.md` (the docs' own authority order is in `docs/README.md`).
+- Canonical character specs: `docs/characters/` (all 14 shipped powers, `01_`–`14_`).
+- Reference docs: `docs/references/abilities.md` (14 implemented + ~18 design intent), `docs/repo/protocol.md`, `docs/repo/engine-design.md`, `docs/repo/known-issues.md` (the docs' own authority order is in `docs/README.md`).
 - Existing art assets: `web-client/public/images/sakicardsv13.png`, `web-client/src/assets/fluffy-stuff.svg`, `web-client/src/assets/classic-yellow.svg`.
 - Tests: engine, server, and client Vitest suites exist and run via root `npm test`.
 - No testimonials, press, benchmark evidence, or marketing copy exist; do not fabricate them.

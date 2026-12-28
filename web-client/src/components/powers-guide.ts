@@ -424,17 +424,39 @@ export const POWER_GUIDE_ENTRIES: PowerGuideEntry[] = [
     powerName: 'Wind Specialization / Windsong',
     type: 'normal',
     summary:
-      'The God of Wind opens with guaranteed seat-wind triplets — and the South round-wind triplet — then sings once per hanchan to sharpen her luck for a round.',
+      'The God of Wind opens with guaranteed seat-wind triplets — plus the South round-wind triplet before hand 17 — then ascends to weight every live wind draw ×3.0 and sings once per hanchan to sharpen her luck for a round.',
     passiveName: 'Wind Specialization (Venter)',
     passive: [
-      'Before physical hand 17, every starting hand receives three copies of Myeonghwa’s seat wind, reserved from the live pool before the wanpai and other hands are dealt. In South round it also receives three copies of the round wind (South); when seat and round wind are the same, the double wind is three copies total so the four-copy physical limit is respected.',
-      'Her live draws weight every wind tile (East, South, West, North) ×3.0.',
-      'Wind God Ascendant: once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the triplet guarantee and South round-wind override end immediately. From that hand on, her 13-tile opening deal and her live draws both weight every wind tile ×3.0 instead — no waiting for South.',
-      'Windsong (once per hanchan): sing to boost her luck for the rest of the current round (hand). Tiles that improve her hand or complete her wait draw ×2.0, stacking multiplicatively with ×3.0 wind weight. The boost expires next hand; the one shot stays spent for the match.',
+      'Every starting hand receives three copies of Myeonghwa’s seat wind, reserved from the live pool before the wanpai and other hands are dealt. Until physical hand 16, South round also adds three copies of the round wind (South); when seat and round wind are the same, the double wind is three copies total so the four-copy physical limit is respected.',
+      'Before ascension her live draws have no wind weighting: every tile, wind or not, stays at ×1.0 unless Windsong boosts it.',
+      'Wind God Ascendant: once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the South round-wind ability disappears — starting hands still guarantee three copies of her seat wind, but never the South round wind. From that hand on, her live draws weight every wind tile (East, South, West, North) ×3.0; non-winds stay at ×1.0.',
+      'Windsong (once per hanchan): sing to boost her luck for the rest of the current round (hand). Tiles that improve her hand or complete her wait draw ×2.0; after Wind God Ascendant this stacks multiplicatively with the ×3.0 wind weight (a wind wait reaches ×6.0). The boost expires next hand; the one shot stays spent for the match.',
     ],
     notes: [
-      'Normal-type: no Flow gauge or tiers. Opening triplets use the Phase 0 pre-deal reservation path; the hand-17+ weighted opening uses core’s weighted deal shape with a persistent hand counter.',
+      'Normal-type: no Flow gauge or tiers. Every opening triplet — seat wind, plus South round wind before hand 17 — uses the Phase 0 pre-deal reservation path; Wind God Ascendant switches on the ×3.0 live-wind draw weight via a persistent hand counter.',
       'The Sing button appears on her own passive badge while Windsong is unused and activation is allowed. Activation broadcasts Windsong with a cut-in, log entry and synthesized wind-chime cue.',
+    ],
+  },
+  {
+    key: 'suzu',
+    character: 'Suzu Ueshige',
+    school: 'Himematsu High',
+    powerName: 'Explosion — 6–9 Surge / Junchan–Chanta',
+    type: 'normal',
+    summary:
+      'A dormant sleeping dragon who wakes once opponents have won more than 30,000 points, then surges toward high-number tiles and Junchan / Chanta completions.',
+    passiveName: 'Explosion (Threshold Awakening)',
+    passive: [
+      'Dormant until the table wakes her: Suzu starts the match with no active power and every tile draws at ×1.0. She accumulates the total points won by other players across the whole match — every opponent Ron, Tsumo, each winner in a Double Ron, and Nagashi Mangan count; her own wins and exhaustive-draw noten exchanges do not. Once that total strictly exceeds 30,000, her passive activates for the rest of the match.',
+      'High-Number Bias: while active, every 6–9 tile across Manzu, Pinzu and Souzu receives a base draw-weight boost of ×2.0. Tiles 1–5 and honors stay at ×1.0 at this layer.',
+      'Hand-Advancing Bonus on 6–9: any 6–9 tile that advances her current hand — reduces shanten or completes tenpai, counting both closed tiles and open/closed melds — gains an additional ×2.0, stacking with the base bias to ×4.0 total.',
+      'Junchan / Chanta Completion Surge: at 1-shanten or tenpai toward Junchan (Terminal in Each Set) or Chanta (Outside Hand), every tile she needs to reach tenpai or complete the hand gains ×2.0 at 1-shanten on needed advancing tiles and ×3.0 at tenpai on needed winning waits. It stacks multiplicatively with the 6–9 layers: a needed 7–9 tile that advances the hand reaches ×8.0 at 1-shanten and ×12.0 at tenpai, non-6–9 completion tiles (such as 1–3 or Chanta honors) reach ×2.0 / ×3.0, and 6 caps at ×4.0 because it never participates in Junchan or Chanta.',
+      'Meld legality: locked melds must fit the target yaku — only 123/789 sequences and terminal triplets/quads for Junchan, plus honor triplets/quads for Chanta. Any incompatible meld disqualifies that target. Completed hands must include at least one terminal sequence, so pure Honroutou / Chinroutou hands are never misclassified.',
+    ],
+    notes: [
+      'Normal-type: no Flow gauge, no tiers, no arming and no manual activation — her gauge is pinned at 0 and the passive runs entirely on table state.',
+      'Counterplay: win hands yourself or keep opponent payouts low. The threshold counts only what other players win and is strictly greater than 30,000, so exactly 30,000 opponent points leaves her dormant.',
+      'Her HUD passive pill shows dormant progress toward the 30,000 threshold, then the active state and current mode (general 6–9 surge, or Junchan / Chanta 1-shanten / tenpai boost).',
     ],
   },
 ];

@@ -3,7 +3,6 @@ const assert = require('node:assert/strict');
 const {
   createMyeonghwaHooks,
   openingReservation,
-  openingWeights,
   usefulKindsForHand,
   MYEONGHWA,
 } = require('../powers/rosters/myeonghwa');
@@ -103,61 +102,83 @@ test('South round adds three copies of the round wind (South); a double wind sta
   assert.deepEqual(audit(same.state), []);
 });
 
-test('openingReservation and openingWeights expose the canonical constants', () => {
+test('openingReservation reserves seat + South wind before ascension and only the seat wind after it', () => {
   const state = { bakaze: 2, dealer: 0, players: [] };
   assert.deepEqual(openingReservation(state, 0), ['1z', '1z', '1z', '2z', '2z', '2z']);
   assert.deepEqual(openingReservation(state, 1), ['2z', '2z', '2z']);
-  assert.deepEqual(openingWeights(), { '1z': 3, '2z': 3, '3z': 3, '4z': 3 });
+  assert.deepEqual(openingReservation(state, 0, { ascended: true }), ['1z', '1z', '1z']);
+  assert.deepEqual(openingReservation(state, 1, { ascended: true }), ['2z', '2z', '2z']);
   assert.equal(MYEONGHWA.ASCENSION_AFTER_HANDS, 16);
   assert.equal(MYEONGHWA.WIND_DRAW_WEIGHT, 3.0);
 });
 
-test('live draws weight every wind tile at x3.0 and non-winds at x1.0', () => {
-  const { state, hooks } = dealtMyeonghwa({ seed: 8 });
+test('live draws have no wind weighting before ascension and weight every wind at x3.0 from hand 17', () => {
+  const early = dealtMyeonghwa({ seed: 8 });
+  assert.equal(early.hooks._state().ascended, false);
   for (const wind of ['1z', '2z', '3z', '4z']) {
-    assert.equal(hooks.onPowerDraw(wind, state), 3.0, wind);
+    assert.equal(early.hooks.onPowerDraw(wind, early.state), 1.0, `pre-ascension ${wind}`);
   }
-  assert.equal(hooks.onPowerDraw('1m', state), 1.0);
-  assert.equal(hooks.onPowerDraw('7z', state), 1.0);
+  assert.equal(early.hooks.onPowerDraw('1m', early.state), 1.0);
+  assert.equal(early.hooks.onPowerDraw('7z', early.state), 1.0);
+
+  const late = dealtMyeonghwa({ seed: 8, persistent: { myeonghwaHands: 16 } });
+  assert.equal(late.hooks._state().hands, 17);
+  assert.equal(late.hooks._state().ascended, true);
+  for (const wind of ['1z', '2z', '3z', '4z']) {
+    assert.equal(late.hooks.onPowerDraw(wind, late.state), 3.0, `ascendant ${wind}`);
+  }
+  assert.equal(late.hooks.onPowerDraw('1m', late.state), 1.0);
+  assert.equal(late.hooks.onPowerDraw('7z', late.state), 1.0);
 });
 
-test('more than 16 physical hands immediately switches to 3x weighted opening deals and overrides the wind triplets', () => {
-  let avgWinds = 0;
-  let sawWithoutSeatTriplet = false;
-  const seeds = [];
-  for (let seed = 1; seed <= 40; seed++) seeds.push(seed);
-  for (const seed of seeds) {
-    const persistent = { myeonghwaHands: 16 };
-    const { state, hooks } = dealtMyeonghwa({ seed, seat: 0, dealer: 0, bakaze: 1, persistent });
+test('Wind God Ascendant keeps the seat-wind triplet, drops the South round triplet, and preserves conservation', () => {
+  let sawWithoutSouthTriplet = false;
+  for (let seed = 1; seed <= 20; seed++) {
+    // South round, East seat: before ascension the reservation is East x3 + South x3.
+    const early = dealtMyeonghwa({ seed, seat: 0, dealer: 0, bakaze: 2, persistent: { myeonghwaHands: 14 } });
+    assert.equal(early.hooks._state().hands, 15);
+    assert.deepEqual(early.hooks._state().reserved, ['1z', '1z', '1z', '2z', '2z', '2z']);
+    assert.ok(countKind(early.state.players[0].hand, '1z') >= 3);
+    assert.ok(countKind(early.state.players[0].hand, '2z') >= 3);
+    assert.deepEqual(audit(early.state), []);
+
+    // Hand 17+ in South round: only the seat triplet is reserved; the South ability is gone.
+    const { state, hooks } = dealtMyeonghwa({
+      seed,
+      seat: 0,
+      dealer: 0,
+      bakaze: 2,
+      persistent: { myeonghwaHands: 16 },
+    });
     assert.equal(hooks._state().hands, 17);
     assert.equal(hooks._state().ascended, true);
-    assert.equal(hooks._state().openingMode, 'weighted');
-    assert.equal(state.dealShape[0].mode, 'weighted');
-    assert.equal(state.dealShape[0].weights['1z'], 3);
-    assert.equal(state.dealShape[0].weights['2z'], 3);
-    assert.equal(state.dealShape[0].weights['3z'], 3);
-    assert.equal(state.dealShape[0].weights['4z'], 3);
+    assert.equal(hooks._state().openingMode, 'reserved');
+    assert.equal(state.dealShape[0].mode, 'harvest');
+    assert.deepEqual(hooks._state().reserved, ['1z', '1z', '1z']);
     const hand = state.players[0].hand;
     assert.equal(hand.length, 13);
-    const winds = hand.filter((t) => /^[1-4]z$/.test(t));
-    avgWinds += winds.length;
-    if (countKind(hand, '1z') < 3) sawWithoutSeatTriplet = true;
+    assert.ok(countKind(hand, '1z') >= 3, 'seat-wind triplet stays guaranteed');
+    if (countKind(hand, '2z') < 3) sawWithoutSouthTriplet = true;
     assert.deepEqual(audit(state), []);
     assert.match(hooks.getStatus(state), /Wind God ascendant/);
+    assert.equal(hooks.onPowerDraw('1z', state), 3.0);
+    assert.equal(hooks.onPowerDraw('2z', state), 3.0);
+    assert.equal(hooks.onPowerDraw('3z', state), 3.0);
+    assert.equal(hooks.onPowerDraw('4z', state), 3.0);
   }
-  avgWinds /= seeds.length;
-  assert.ok(sawWithoutSeatTriplet, 'the fixed triplet guarantee must be overridden');
-  // Uniform 13-tile deal expects ~1.53 winds; weighted (x3 on 16 of 136) ~3.71.
-  assert.ok(avgWinds > 2.6, `weighted opening should attract winds, average ${avgWinds.toFixed(2)}`);
-  // It starts immediately even in East round (no waiting for South).
+  assert.ok(sawWithoutSouthTriplet, 'South round-wind triplet must no longer be guaranteed after ascension');
 });
 
-test('hand 16 is still the normal guaranteed-triplet regime; hand 17 flips', () => {
+test('hand 16 is the last hand with the South round triplet; hand 17 flips to Wind God Ascendant', () => {
   const persistent = { myeonghwaHands: 15 };
-  const sixteen = dealtMyeonghwa({ seed: 11, persistent });
+  const sixteen = dealtMyeonghwa({ seed: 11, bakaze: 2, persistent });
   assert.equal(sixteen.hooks._state().hands, 16);
+  assert.equal(sixteen.hooks._state().ascended, false);
   assert.equal(sixteen.hooks._state().openingMode, 'reserved');
-  assert.equal(countKind(sixteen.state.players[0].hand, '1z'), 3);
+  assert.deepEqual(sixteen.hooks._state().reserved, ['1z', '1z', '1z', '2z', '2z', '2z']);
+  assert.ok(countKind(sixteen.state.players[0].hand, '1z') >= 3);
+  assert.ok(countKind(sixteen.state.players[0].hand, '2z') >= 3);
+  assert.equal(sixteen.hooks.onPowerDraw('2z', sixteen.state), 1.0);
 
   // The next physical hand reuses the persistent state and flips to hand 17.
   const state17 = createMatchState({ seed: 12 });
@@ -166,13 +187,17 @@ test('hand 16 is still the normal guaranteed-triplet regime; hand 17 flips', () 
   state17.powers.register(0, hooks17);
   state17.flow.setMode(0, state17.powers.powerTypeOf(0));
   state17.dealer = 0;
-  state17.bakaze = 1;
+  state17.bakaze = 2;
   state17.kyoku = 0;
   state17.totalRounds = 8;
   setupDeadWall(state17);
   dealHands(state17);
   assert.equal(hooks17._state().hands, 17);
-  assert.equal(hooks17._state().openingMode, 'weighted');
+  assert.equal(hooks17._state().ascended, true);
+  assert.equal(hooks17._state().openingMode, 'reserved');
+  assert.deepEqual(hooks17._state().reserved, ['1z', '1z', '1z']);
+  assert.ok(countKind(state17.players[0].hand, '1z') >= 3);
+  assert.equal(hooks17.onPowerDraw('2z', state17), 3.0);
 });
 
 test('Windsong is a single-use-per-hanchan luck boost for the current round', () => {
@@ -190,8 +215,8 @@ test('Windsong is a single-use-per-hanchan luck boost for the current round', ()
   // Winning wait of a non-wind tile is doubled; useless non-wind stays neutral.
   assert.equal(hooks.onPowerDraw('7s', state), 2.0);
   assert.equal(hooks.onPowerDraw('9m', state), 1.0);
-  // Wind weight ×3 composes multiplicatively with the luck boost.
-  assert.equal(hooks.onPowerDraw('1z', state), 3.0);
+  // Before Wind God Ascendant, non-wait winds are still unweighted.
+  assert.equal(hooks.onPowerDraw('1z', state), 1.0);
 
   assert.deepEqual(hooks.tryActivate(state), { ok: false, reason: 'already-used' });
 
@@ -206,10 +231,21 @@ test('Windsong is a single-use-per-hanchan luck boost for the current round', ()
   assert.match(nextHooks.getStatus(nextState), /Song used/);
 });
 
-test('Windsong stacks its x2 luck boost with the x3 wind weight on a wind wait', () => {
-  const state = withStateHand(TENPAI_2Z);
-  const hooks = createMyeonghwaHooks(0);
+test('Windsong is x2 before ascension and stacks with x3 wind weight on a wind wait after ascension', () => {
+  const earlyState = withStateHand(TENPAI_2Z);
+  const earlyHooks = createMyeonghwaHooks(0);
   assert.deepEqual(Object.keys(hairiOf(TENPAI_2Z).wait), ['2z']);
+  assert.equal(earlyHooks.onPowerDraw('2z', earlyState), 1.0);
+  assert.equal(earlyHooks.onPowerDraw('4z', earlyState), 1.0);
+  assert.equal(earlyHooks.onPowerDraw('9m', earlyState), 1.0);
+  assert.equal(earlyHooks.tryActivate(earlyState).ok, true);
+  assert.equal(earlyHooks.onPowerDraw('2z', earlyState), 2.0);
+  assert.equal(earlyHooks.onPowerDraw('4z', earlyState), 1.0);
+  assert.equal(earlyHooks.onPowerDraw('9m', earlyState), 1.0);
+
+  const state = withStateHand(TENPAI_2Z);
+  const hooks = createMyeonghwaHooks(0, { myeonghwaHands: 16 });
+  assert.equal(hooks._state().ascended, true);
   assert.equal(hooks.onPowerDraw('2z', state), 3.0);
   assert.equal(hooks.onPowerDraw('4z', state), 3.0);
   assert.equal(hooks.onPowerDraw('9m', state), 1.0);
@@ -248,18 +284,22 @@ test('Myeonghwa opening hand uses the pre-deal reservation journal and replays',
   assert.doesNotThrow(() => replay.verifyJournal(journal));
 });
 
-test('hand 17+ weighted opening is journaled as a shape and replays', () => {
+test('hand 17+ keeps the seat-wind harvest reservation and replays through harvest + shape', () => {
   const seed = 23;
   const state = createMatchState({ seed });
   state.powers = new PowerDispatcher();
   const hooks = createMyeonghwaHooks(0, { myeonghwaHands: 16 });
   state.powers.register(0, hooks);
   state.dealer = 0;
-  state.bakaze = 1;
+  state.bakaze = 2;
   setupDeadWall(state);
   dealHands(state);
+  assert.equal(state.dealShape[0].mode, 'harvest');
+  assert.deepEqual([...state.dealShape[0].reserved], ['1z', '1z', '1z']);
+  assert.ok(countKind(state.players[0].hand, '1z') >= 3);
   const journal = replay.createJournal(seed);
   replay.startKyoku(journal, seed);
+  replay.record(journal, 0, 'harvest', { tiles: [...state.dealShape[0].reserved] });
   replay.record(journal, 0, 'shape', { hand: [...state.players[0].hand] });
   assert.doesNotThrow(() => replay.verifyJournal(journal));
 });

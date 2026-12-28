@@ -95,14 +95,52 @@ test('botDiscard: riichi locks tsumogiri; full ban falls back safely', () => {
   }
 });
 
-// ---- chiOptions exclusions ----
-test('chiOptions: honors excluded, aka completable; shapes offered', () => {
+// ---- chiOptions: actual hand tile codes, red 5 vs normal 5 kept apart ----
+test('chiOptions: honors excluded, aka completable; actual tile codes offered', () => {
   assert.deepEqual(H.chiOptions(['1m'], '5z'), []);
-  assert.deepEqual(H.chiOptions(['1p', '2p'], '3p'), [[1, 2]]);
-  assert.deepEqual(H.chiOptions(['1p', '3p'], '2p'), [[1, 3]]);
+  assert.deepEqual(H.chiOptions(['1p', '2p'], '3p'), [['1p', '2p']]);
+  assert.deepEqual(H.chiOptions(['1p', '3p'], '2p'), [['1p', '3p']]);
   // Aka discard folds to its five: 3p+4p can chi an aka 0p (=5p).
-  assert.deepEqual(H.chiOptions(['3p', '4p'], '0p'), [[3, 4]]);
-  assert.deepEqual(H.chiOptions(['0p', '1p', '2p'], '3p'), [[1, 2]]);
+  assert.deepEqual(H.chiOptions(['3p', '4p'], '0p'), [['3p', '4p']]);
+  assert.deepEqual(H.chiOptions(['0p', '1p', '2p'], '3p'), [['1p', '2p']]);
+  assert.deepEqual(H.chiOptions(['1p', '2p'], '0p'), []);
+});
+
+test('chiOptions: holding both 5m and red 0m offers two distinct physical pairs', () => {
+  assert.deepEqual(H.chiOptions(['4m', '5m', '0m'], '6m'), [
+    ['4m', '5m'],
+    ['4m', '0m'],
+  ]);
+  assert.deepEqual(H.chiOptions(['3m', '5m', '0m'], '4m'), [
+    ['3m', '5m'],
+    ['3m', '0m'],
+  ]);
+  // Identical physical code pairs (duplicate copies) collapse to one option,
+  // but the normal-five and red-five pairs stay separate.
+  assert.deepEqual(H.chiOptions(['4m', '4m', '5m', '0m'], '6m'), [
+    ['4m', '5m'],
+    ['4m', '0m'],
+  ]);
+  assert.deepEqual(H.chiOptions(['4m', '4m', '5m'], '6m'), [['4m', '5m']]);
+  // Hand order does not decide which copy is picked; the actual held codes do.
+  assert.deepEqual(H.chiOptions(['0m', '5m', '4m'], '6m'), [
+    ['4m', '5m'],
+    ['4m', '0m'],
+  ]);
+});
+
+test('matchChiOption: exact codes preserve red vs plain; ambiguous bare ranks rejected', () => {
+  const opts = H.chiOptions(['4m', '5m', '0m'], '6m');
+  assert.deepEqual(H.matchChiOption(opts, ['4m', '0m']), ['4m', '0m']);
+  assert.deepEqual(H.matchChiOption(opts, ['0m', '4m']), ['4m', '0m']);
+  assert.deepEqual(H.matchChiOption(opts, ['4m', '5m']), ['4m', '5m']);
+  assert.equal(H.matchChiOption(opts, ['4m', '5p']), null);
+  // Old CPU bare ranks are accepted only when they name exactly one option.
+  assert.equal(H.matchChiOption(opts, [4, 5]), null);
+  assert.equal(H.matchChiOption(opts, ['4', '5']), null);
+  assert.deepEqual(H.matchChiOption(opts, ['4m', '0m']), ['4m', '0m']);
+  const plain = H.chiOptions(['4m', '5m'], '6m');
+  assert.deepEqual(H.matchChiOption(plain, [4, 5]), ['4m', '5m']);
 });
 
 // ---- tile primitives ----

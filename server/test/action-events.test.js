@@ -318,6 +318,113 @@ test('a chi emits PlayerCalled then HandUpdated with the called tile at the edge
   assert.equal(t.afterCall[0].banned.length > 0, true, 'chi passes a kuikae ban to the discard');
 });
 
+// A hand holding both the normal 5m and the red 0m can chi 6m twice: with
+// 4m+5m or with 4m+0m. The wire offers both; the server must remove the exact
+// physical tile claimed and record that tile in the meld/journal.
+const CHI_RED_HAND = ['4m', '5m', '0m', '1p', '2p', '3p', '7s', '8s', '9s', '1z', '2z', '3z', '4z'];
+
+function tableWithChiRedHand() {
+  const t = makeTable();
+  const caller = t.ctx.players[0];
+  const from = t.ctx.players[3];
+  caller.hand = [...CHI_RED_HAND];
+  from.discards = ['9p', '6m'];
+  from.calledDiscards = [];
+  t.journal = { initialSeed: 999, kyokuSeeds: [999], actions: [['kyoku', 0, 999]] };
+  return { t, caller, from };
+}
+
+test('doOpenChi with normal 5m removes 4m + 5m, keeps red 0m, and journals the physical tiles', async () => {
+  const { t, caller, from } = tableWithChiRedHand();
+
+  const out = await t.doOpenChi(0, 3, '6m', ['4m', '5m']);
+
+  assert.equal(out.end, false);
+  assert.equal(caller.hand.length, 11, 'two tiles leave the concealed hand');
+  assert.deepEqual(caller.hand, ['0m', '1p', '2p', '3p', '7s', '8s', '9s', '1z', '2z', '3z', '4z']);
+  assert.equal(caller.hand.includes('0m'), true, 'the red five stays in hand');
+  assert.equal(caller.hand.includes('5m'), false, 'the normal five was consumed');
+  assert.deepEqual(caller.melds[0], { tiles: ['6m', '5m', '4m'], open: true, type: 'chi' });
+  assert.deepEqual(from.discards, ['9p']);
+  assert.deepEqual(from.calledDiscards, ['6m']);
+  assert.equal(t.ctx.callsMade, 1);
+  assert.ok(
+    caller.hand.length + caller.melds[0].tiles.length === 14 && totalCopies(caller.hand, caller.melds, '5m') <= 4,
+    'hand + meld stays at 14 physical tiles with no fifth 5m'
+  );
+  assert.deepEqual(t.afterCall[0].banned, ['3m', '6m'], 'kuikae is the same for a normal-five chi');
+
+  const called = broadcast(t, 'PlayerCalled');
+  assert.deepEqual(called.tiles.map(P.tileToSaki), ['6m', '5m', '4m']);
+  const update = sentSeat(t, 0, 'HandUpdated');
+  assert.deepEqual(update.hand.map(P.tileToSaki), caller.hand);
+  assert.ok(
+    update.hand.some((tile) => tile.red_dora === true),
+    'HandUpdated still shows the red five as red'
+  );
+  assert.deepEqual(t.journal.actions.at(-1), [
+    'call',
+    0,
+    { kind: 'chi', tiles: ['6m', '5m', '4m'], from: 3, called: '6m' },
+  ]);
+});
+
+test('doOpenChi with red 0m accepts reversed wire order, removes the red copy, keeps normal 5m', async () => {
+  const { t, caller, from } = tableWithChiRedHand();
+
+  const out = await t.doOpenChi(0, 3, '6m', ['0m', '4m']);
+
+  assert.equal(out.end, false);
+  assert.deepEqual(caller.hand, ['5m', '1p', '2p', '3p', '7s', '8s', '9s', '1z', '2z', '3z', '4z']);
+  assert.equal(caller.hand.includes('5m'), true, 'the normal five stays in hand');
+  assert.equal(caller.hand.includes('0m'), false, 'the red five was consumed');
+  assert.deepEqual(caller.melds[0], { tiles: ['6m', '0m', '4m'], open: true, type: 'chi' });
+  assert.deepEqual(from.calledDiscards, ['6m']);
+  assert.deepEqual(t.afterCall[0].banned, ['3m', '6m']);
+
+  const called = broadcast(t, 'PlayerCalled');
+  assert.deepEqual(called.tiles.map(P.tileToSaki), ['6m', '0m', '4m']);
+  assert.equal(called.called_tile.red_dora, false, 'the called 6m is not red');
+  assert.equal(called.tiles[1].red_dora, true, 'meld/event keeps the red five flag');
+  const update = sentSeat(t, 0, 'HandUpdated');
+  assert.equal(
+    update.hand.some((tile) => tile.red_dora === true),
+    false,
+    'no red tile left in hand'
+  );
+  assert.equal(update.hand.filter((tile) => P.tileToSaki(tile) === '5m').length, 1);
+  assert.deepEqual(t.journal.actions.at(-1), [
+    'call',
+    0,
+    { kind: 'chi', tiles: ['6m', '0m', '4m'], from: 3, called: '6m' },
+  ]);
+});
+
+test('doOpenChi rejects ambiguous/wrong pairs without mutating when both fives are held', async () => {
+  for (const chosen of [
+    [4, 5], // legacy bare ranks: cannot say normal 5 vs red 0
+    ['4m', '5p'],
+    ['0m', '5m'], // two fives are not a chi pair with 6m
+  ]) {
+    const { t, caller, from } = tableWithChiRedHand();
+    const errors = [];
+    t.sendError = (seat, code, message) => errors.push({ seat, code, message });
+
+    const out = await t.doOpenChi(0, 3, '6m', chosen);
+
+    assert.equal(out, null, `rejected ${JSON.stringify(chosen)}`);
+    assert.equal(errors.length, 1);
+    assert.equal(errors[0].code, 'InvalidAction');
+    assert.deepEqual(caller.hand, CHI_RED_HAND, 'hand untouched');
+    assert.deepEqual(caller.melds, []);
+    assert.deepEqual(from.discards, ['9p', '6m'], 'river untouched');
+    assert.deepEqual(from.calledDiscards, [], 'no called-discard record');
+    assert.equal(t.ctx.callsMade, 0);
+    assert.equal(t.journal.actions.length, 1, 'no call journal entry on rejection');
+    assert.equal(t.timeline.length, 0, 'no PlayerCalled/HandUpdated broadcast on rejection');
+  }
+});
+
 test('an own open call clears temporary furiten and records the called discard for furiten', async () => {
   const t = makeTable();
   const caller = t.ctx.players[0];

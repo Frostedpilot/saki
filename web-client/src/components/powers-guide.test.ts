@@ -55,6 +55,7 @@ describe('powers guide page', () => {
       'takami',
       'koromo-normal',
       'myeonghwa',
+      'suzu',
     ];
     expect(POWER_GUIDE_ENTRIES.map((e) => e.key).sort()).toEqual([...expected].sort());
     expect(new Set(POWER_GUIDE_ENTRIES.map((e) => e.key)).size).toBe(POWER_GUIDE_ENTRIES.length);
@@ -62,14 +63,14 @@ describe('powers guide page', () => {
 
   test('renders one card per power, split into Flow and Normal sections', () => {
     const host = mount(renderPowersGuide(fakeStore() as any));
-    expect(host.querySelectorAll('.power-guide-card').length).toBe(13);
+    expect(host.querySelectorAll('.power-guide-card').length).toBe(14);
     expect(host.querySelectorAll('.power-guide-card--flow').length).toBe(6);
-    expect(host.querySelectorAll('.power-guide-card--normal').length).toBe(7);
+    expect(host.querySelectorAll('.power-guide-card--normal').length).toBe(8);
     for (const entry of POWER_GUIDE_ENTRIES) {
       expect(host.querySelector(`[data-power="${entry.key}"]`), entry.key).not.toBeNull();
     }
     expect(host.querySelector('.powers-intro__box--flow h2')!.textContent).toContain('6');
-    expect(host.querySelector('.powers-intro__box--normal h2')!.textContent).toContain('7');
+    expect(host.querySelector('.powers-intro__box--normal h2')!.textContent).toContain('8');
   });
 
   test('flow cards explain their tiers while normal cards are passive with no tier console', () => {
@@ -103,6 +104,26 @@ describe('powers guide page', () => {
     expect(myeonghwa.textContent).toContain('Windsong');
     expect(myeonghwa.textContent).toContain('more than 16 physical hands');
     expect(myeonghwa.querySelectorAll('.power-guide-tier').length).toBe(0);
+  });
+
+  test('Suzu guide explains the dormant threshold, 6–9 surge and Junchan/Chanta stacking', () => {
+    const host = mount(renderPowersGuide(fakeStore() as any));
+    const suzu = host.querySelector('[data-power="suzu"]')!;
+    expect(suzu).not.toBeNull();
+    expect(suzu.classList.contains('power-guide-card--normal')).toBe(true);
+    expect(suzu.textContent).toContain('Suzu Ueshige');
+    expect(suzu.textContent).toContain('Himematsu High');
+    expect(suzu.textContent).toContain('Explosion');
+    expect(suzu.textContent).toContain('strictly exceeds 30,000');
+    expect(suzu.textContent).toContain('×2.0');
+    expect(suzu.textContent).toContain('×4.0');
+    expect(suzu.textContent).toContain('Junchan');
+    expect(suzu.textContent).toContain('Chanta');
+    expect(suzu.textContent).toContain('×8.0');
+    expect(suzu.textContent).toContain('×12.0');
+    expect(suzu.textContent).toContain('×3.0');
+    expect(suzu.textContent).toContain('Honroutou');
+    expect(suzu.querySelectorAll('.power-guide-tier').length).toBe(0);
   });
 
   test('normal Saki guide promises only strict shanten lowering and otherwise a declined kan', () => {

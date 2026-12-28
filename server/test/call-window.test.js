@@ -12,6 +12,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 
 const { Table } = require('../table');
+const P = require('../protocol');
 
 // Two-tile copies so a pon is available; a 13-tile shape that is not tenpai on
 // the discarded tile so nobody can ron by accident.
@@ -243,6 +244,101 @@ test('chi is only ever offered to the seat to the discarder’s left', async () 
   assert.equal(t.calls.length, 1);
   assert.equal(t.calls[0].kind, 'chi');
   assert.equal(t.calls[0].seat, 1, 'only the kamicha seat may chi');
+});
+
+test('CallAvailable serializes normal 5m and red 0m chi as two distinct protocol options', async () => {
+  const t = makeTable({ from: 0 });
+  // Both the plain five and the red five are in hand and both complete 456m.
+  t.ctx.players[1].hand = ['4m', '5m', '0m', '1p', '2p', '3p', '7s', '8s', '9s', '1z', '2z', '3z', '4z'];
+  const sent = [];
+  t.room.sendTo = (seat, msg) => sent.push({ seat, msg });
+  t.scriptedResponses = { 1: { type: 'Chi', tiles: ['0m', '4m'] } };
+
+  await t.resolveCallWindow(0, '6m', {});
+
+  const cw = sent.find((s) => s.seat === 1 && s.msg && s.msg.Event && s.msg.Event.CallAvailable);
+  assert.ok(cw, 'seat 1 receives CallAvailable');
+  const { tile, calls } = cw.msg.Event.CallAvailable;
+  assert.deepEqual(tile, { index: 5, red_dora: false }, 'discarded 6m is protocol index 5, not red');
+  const chi = calls.find((c) => c && c.Chi);
+  assert.ok(chi, 'Chi is offered');
+  const options = chi.Chi.options;
+  assert.equal(options.length, 2, 'both legal physical pairs are distinct wire options');
+  assert.deepEqual(options[0], [
+    { index: 3, red_dora: false },
+    { index: 4, red_dora: false },
+  ]);
+  assert.deepEqual(options[1], [
+    { index: 3, red_dora: false },
+    { index: 4, red_dora: true },
+  ]);
+  assert.deepEqual(
+    options.map((pair) => pair.map(P.tileToSaki)),
+    [
+      ['4m', '5m'],
+      ['4m', '0m'],
+    ]
+  );
+  // The client's red-five choice (in either order) reaches doOpenChi as the
+  // canonical actual-code pair, never collapsed to a bare rank or plain 5m.
+  assert.equal(t.calls.length, 1);
+  assert.equal(t.calls[0].kind, 'chi');
+  assert.deepEqual(t.calls[0].chosen, ['4m', '0m']);
+});
+
+test('both wire chi options are accepted by doOpenChi and leave the correct physical hand', async () => {
+  const { createHeadlessTable } = require('./helpers/headless-table');
+  const H = require('../../engine/helpers');
+  const baseHand = ['4m', '5m', '0m', '1p', '2p', '3p', '7s', '8s', '9s', '1z', '2z', '3z', '4z'];
+  const feed = ['1m', '2m', '3m', '1s', '2s', '3s', '1p', '2p', '3p', '9p', '9p', '9p', '6m'];
+  for (const choice of [
+    { wire: ['4m', '5m'], consumed: ['4m', '5m'], kept: '0m' },
+    { wire: ['0m', '4m'], consumed: ['4m', '0m'], kept: '5m' },
+  ]) {
+    const h = createHeadlessTable({
+      seed: 51,
+      hands: { 0: feed, 1: baseHand },
+      humans: [0, 1],
+      journal: true,
+    });
+    h.queue(0, { type: 'Discard', tile: '6m' });
+    h.queue(1, { type: 'Chi', tiles: choice.wire });
+    h.queue(1, { type: 'Discard', tile: '1z' });
+
+    const out = await h.runTurn(0);
+
+    assert.equal(out.end, false);
+    assert.equal(out.next, 2, 'after chi + discard, play resumes to the chi caller’s shimocha');
+    const caller = h.ctx.players[1];
+    assert.equal(caller.melds.length, 1);
+    assert.equal(caller.melds[0].type, 'chi');
+    assert.equal(caller.melds[0].open, true);
+    for (const code of choice.consumed) {
+      assert.equal(caller.melds[0].tiles.includes(code), true, `meld includes ${code}`);
+    }
+    assert.equal(caller.melds[0].tiles.includes('6m'), true, 'meld includes the called 6m');
+    assert.equal(caller.hand.includes(choice.kept), true, `the unchosen physical five stays: ${choice.kept}`);
+    for (const code of choice.consumed) assert.equal(caller.hand.includes(code), false, `hand no longer has ${code}`);
+    assert.equal(h.ctx.players[0].discards.includes('6m'), false, 'called tile left the discarder river');
+    assert.deepEqual(h.ctx.players[0].calledDiscards, ['6m']);
+    assert.equal(h.ctx.callsMade, 1);
+    assert.equal(caller.hand.length, 10, '11 tiles after chi, then one discarded');
+    assert.equal(
+      caller.hand.length + caller.melds[0].tiles.length,
+      13,
+      'physical tile count after the post-chi discard'
+    );
+    const banned = H.kuikaeBannedChi(choice.consumed[0], choice.consumed[1]);
+    assert.deepEqual(banned, ['3m', '6m'], 'kuikae bans the same completions regardless of red vs plain five');
+    assert.equal(caller.hand.includes('1z'), false, 'chi caller actually discarded 1z');
+    assert.deepEqual(h.conservationProblems(), [], 'no tile was duplicated or lost');
+    const calls = h.table.journal.actions.filter((a) => a[0] === 'call');
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0][1], 1);
+    assert.equal(calls[0][2].kind, 'chi');
+    assert.equal(calls[0][2].from, 0);
+    assert.deepEqual([...calls[0][2].tiles].sort(), [...choice.consumed, '6m'].sort());
+  }
 });
 
 test('no candidates means the window resolves to no call', async () => {

@@ -11,6 +11,63 @@ const MF = require('../engine/match-flow');
 const TC = require('../engine/turn-core');
 const { PHASE } = require('./phases');
 
+// One-line ron/furiten diagnostics for the bridge log. A seat can have a
+// complete, yaku-bearing hand and still be denied ron: furiten, no yaku, the
+// enchousen han floor, or a window predicate. Print the waits and the relevant
+// discard history so a report can be reproduced from the server log alone.
+// These run once per affected seat per call window, not per poll/turn.
+function matchingDiscards(qp, waits) {
+  const set = new Set(waits || []);
+  const hits = [];
+  for (const d of [...(qp.discards || []), ...(qp.calledDiscards || [])]) {
+    const k = norm(d);
+    if (set.has(k) && !hits.includes(k)) hits.push(k);
+  }
+  return hits;
+}
+
+function ronHistoryFields(qp, waits) {
+  return (
+    `waits=${JSON.stringify(waits || [])} ` +
+    `matchingDiscards=${JSON.stringify(matchingDiscards(qp, waits))} ` +
+    `discards=${JSON.stringify(qp.discards || [])} ` +
+    `calledDiscards=${JSON.stringify(qp.calledDiscards || [])} ` +
+    `tempFuriten=${!!qp.tempFuriten}`
+  );
+}
+
+function logRonBlocked(seat, tile, att, qp) {
+  try {
+    const reason = att.reason === 'temp' ? 'temp furiten' : 'discard furiten';
+    console.log(
+      `[bridge] ron blocked P${seat} on ${tile}: reason=${reason} ${ronHistoryFields(qp, att.waits)} ` +
+        `riichi=${!!(qp.riichi || qp.doubleRiichi)}`
+    );
+  } catch {
+    // Diagnostics must never break a call window.
+  }
+}
+
+function logRonNotOffered(seat, tile, att, qp, minHan) {
+  try {
+    const label =
+      att.reason === 'predicate'
+        ? 'predicate'
+        : att.reason === 'below-minHan'
+          ? 'below minHan'
+          : att.reason || 'unknown';
+    const r = att.r || {};
+    const yaku = r.yaku && typeof r.yaku === 'object' ? Object.keys(r.yaku) : [];
+    console.log(
+      `[bridge] ron not offered P${seat} on ${tile}: reason=${label} ${ronHistoryFields(qp, att.waits)} ` +
+        `han=${r.han ?? 0} minHan=${minHan} yakuman=${r.yakuman ?? 0} yaku=${JSON.stringify(yaku)} ` +
+        `riichi=${!!(qp.riichi || qp.doubleRiichi)}`
+    );
+  } catch {
+    // Diagnostics must never break a call window.
+  }
+}
+
 // Backward-compatible collectRon helper (delegates to resolveCallWindow).
 async function collectRon(table, tile, from, flags = {}) {
   const res = await table.resolveCallWindow(from, tile, { ...flags, chankan: true });
@@ -48,6 +105,7 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
   // Suucha-riichi is an abortive draw once the fourth riichi discard resolves:
   // a ron still takes precedence, but no pon/chi/kan may be offered on it.
   const suuchaPending = MF.abortEnabled(RULES.serverAborts, 'suuchaRiichi') && !!ctx.fourRiichiPending;
+  const minHan = MF.minHan(table.overtime);
   const candidates = TC.callCandidates({
     from,
     tile,
@@ -56,7 +114,7 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
     scoreCtxFor: (q) => table.shootCtx(q, flags.chankan, flags.houtei),
     // No enchousen gate until overtime opens; then ryanhan-shibari.
     // Reads RULES via match-flow so the floor cannot drift (game.js overtime).
-    minHan: MF.minHan(table.overtime),
+    minHan,
     chankan: !!flags.chankan,
     ronPredicate: flags.ronPredicate,
     canOpen: suuchaPending ? () => false : undefined,
@@ -64,6 +122,14 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
     kanCount: ctx.kanCount,
     rinshanIdx: ctx.rinshanIdx,
   });
+
+  // Explain every seat whose ron was blocked or simply not offered, before the
+  // non-call candidates are dropped from the wire candidate map below.
+  for (const c of candidates) {
+    if (c.ron) continue;
+    if (c.ronBlocked) logRonBlocked(c.seat, tile, c.ronBlocked, c.qp);
+    else if (c.ronDenied) logRonNotOffered(c.seat, tile, c.ronDenied, c.qp, minHan);
+  }
 
   const candidateMap = new Map();
   for (const c of candidates) {
@@ -73,8 +139,9 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
     if (c.daiminkan) calls.push('Daiminkan');
     if (c.pon) calls.push({ Pon: { options: c.pon.map((pair) => pair.map(P.sakiToTile)) } });
     if (c.chi) {
-      const suit = norm(tile)[1];
-      calls.push({ Chi: { options: c.chi.map((o) => o.map((n) => P.sakiToTile(n + suit))) } });
+      // c.chi is already actual hand tile codes; sakiToTile keeps red 0x as
+      // red_dora:true, so 5m and 0m serialize as distinct protocol options.
+      calls.push({ Chi: { options: c.chi.map((pair) => pair.map(P.sakiToTile)) } });
     }
     c.calls = calls;
     candidateMap.set(c.seat, c);
@@ -177,7 +244,19 @@ async function resolveCallWindow(table, from, tile, flags = {}) {
   // reports the candidates who could have ronned and passed, which is the
   // temporary-furiten rule.
   const verdict = TC.arbitrateCalls({ from, candidates: candidateMap, responses });
-  for (const seat of verdict.passers) players[seat].tempFuriten = true;
+  for (const seat of verdict.passers) {
+    players[seat].tempFuriten = true;
+    try {
+      const cand = candidateMap.get(seat);
+      const waits = (cand && cand.ron && cand.ron.waits) || [];
+      console.log(
+        `[bridge] temp furiten set for P${seat}: passed ron on ${tile} ` +
+          `${ronHistoryFields(players[seat], waits)} riichi=${!!(players[seat].riichi || players[seat].doubleRiichi)}`
+      );
+    } catch {
+      // Diagnostics must never break a call window.
+    }
+  }
 
   if (verdict.type === 'ron') {
     table.phase = PHASE.TURN_ACT;
@@ -292,6 +371,7 @@ async function doOpenCall(table, q, from, tile, kind) {
       const trs = table.scoreFor(q, rt, { tsumo: true, kan: true, last: false, tenhou: false });
       const wantTsumo = table.isAWin(trs) && table.winMeetsFloor(trs);
       const tsumoReason = wantTsumo ? null : table.tsumoBlockReason(q, trs);
+      const furitenReason = table.furitenReason(qp);
 
       table.room.sendTo(
         q,
@@ -302,7 +382,8 @@ async function doOpenCall(table, q, from, tile, kind) {
             canTsumo: wantTsumo,
             canTsumoReason: tsumoReason,
             canRiichi: false,
-            isFuriten: table.furitenNow(qp),
+            isFuriten: furitenReason !== null,
+            furitenReason,
           })
         )
       );
@@ -363,42 +444,27 @@ async function doOpenChi(table, q, from, tile, chosen) {
     table.sendError(q, 'InvalidAction', 'chi requires exactly 2 hand tiles');
     return null;
   }
-  const legalOpts = H.chiOptions(qp.hand, tile).map(([a, b]) => {
-    const s = norm(tile)[1];
-    return [`${a}${s}`, `${b}${s}`].map(norm).sort().join(',');
-  });
-  const normChosen = chosen
-    .map((c) => {
-      const s = norm(tile)[1];
-      // CPU claims carry bare ranks (e.g. 3); human claims carry protocol
-      // codes ("3m"). Normalize both to a suit-bearing code before comparing.
-      // Previously bare ranks were norm()'d as-is, so CPU chi never matched
-      // any legal option and CPU seats could never chi.
-      const code = typeof c === 'string' && /[mpsz]$/.test(c) ? c : `${c}${s}`;
-      return norm(code);
-    })
-    .sort()
-    .join(',');
-  if (!legalOpts.includes(normChosen)) {
+  // Match against actual physical options. Red 0m and normal 5m are different
+  // tiles: norm() must not collapse them here. Legacy unambiguous bare ranks
+  // (old CPU representation, e.g. [2,3]) still resolve to one real option; an
+  // ambiguous bare five claim is rejected rather than consuming the wrong tile.
+  const matched = H.matchChiOption(H.chiOptions(qp.hand, tile), chosen);
+  if (!matched) {
     table.sendError(q, 'InvalidAction', 'chosen chi tiles do not match any legal option');
     return null;
   }
-  const tiles = [tile];
-  const suit = norm(tile)[1];
-  // Re-resolve indices without mutating until all are found.
+  // Resolve the exact physical hand copies without mutating until both are
+  // found: raw code equality, NOT norm(), so '0m' never consumes '5m'.
   const indices = [];
-  for (const n of chosen) {
-    const target =
-      typeof n === 'string' && (n.endsWith('m') || n.endsWith('p') || n.endsWith('s') || n.endsWith('z'))
-        ? norm(n)
-        : n + suit;
-    const i = qp.hand.findIndex((x, idx) => !indices.includes(idx) && norm(x) === target);
+  for (const code of matched) {
+    const i = qp.hand.findIndex((x, idx) => !indices.includes(idx) && x === code);
     if (i < 0) {
       table.sendError(q, 'InvalidAction', 'chosen chi tile not in hand');
       return null;
     }
     indices.push(i);
   }
+  const tiles = [tile];
   // Remove highest indices first so earlier splices don't shift later ones.
   indices.sort((a, b) => b - a).forEach((i) => tiles.push(qp.hand.splice(i, 1)[0]));
   if (tiles.length !== 3) return null; // shouldn't happen (validated)
@@ -418,7 +484,7 @@ async function doOpenChi(table, q, from, tile, chosen) {
       tiles: P.tilesToProtocol(tiles),
     })
   );
-  console.log(`[bridge] P${q} CHI ${tile} [${chosen.join('+')}]`);
+  console.log(`[bridge] P${q} CHI ${tile} [${matched.join('+')}]`);
   ctx.callsMade++;
   H.clearAllIppatsu(ctx.players);
   if (typeof table.applyOpenCallPowerHooks === 'function') table.applyOpenCallPowerHooks(q, from, 'chi');

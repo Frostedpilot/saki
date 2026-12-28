@@ -25,6 +25,7 @@ const CHAR_ALIAS: Record<string, string> = {
   kuro: 'matsumi-kuro',
   takami: 'shibuya-takami',
   myeonghwa: 'choe-myeonghwa',
+  suzu: 'ueshige-suzu',
 };
 
 export function renderSakiCard(props: SakiCardProps): TemplateResult {
@@ -53,7 +54,9 @@ export function renderSakiCard(props: SakiCardProps): TemplateResult {
           ? 'Yuuki Kataoka — First Dealer [Normal]'
           : rawId === 'myeonghwa'
             ? 'Myeonghwa Choe — Wind Specialization [Normal]'
-            : rawId;
+            : rawId === 'suzu'
+              ? 'Suzu Ueshige — Explosion [Normal]'
+              : rawId;
 
   return html`
     <div

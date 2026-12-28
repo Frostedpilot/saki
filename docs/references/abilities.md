@@ -5,7 +5,7 @@
 Every roster power carries a `meta.type`, and both types coexist on the same table.
 
 - **Flow (default):** The classic economy. Gauge charges 0–150, characters arm Tiers 1–4 and spend gauge to activate tradecraft (draw bias, wall manipulation, dead-wall reroutes). Example: Saki (Ridge Resonance), Koromo, Hisa.
-- **Normal:** Always-on passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no Flow tiers can be armed or activated, and the power never drains or banks. It is either active (full strength) or, for special cases like normal-type Saki or Kuro, disabled by a triggering event (Kuro's lasts the rest of the match). A normal power may still carry a single manual activation through `UsePower` (Kuro's Dora Send; Myeonghwa's Windsong). Example: Yuu Matsumi — Hot Dams (Manzu + Chun); Saki's normal-type variant (Ridge Bias); Kuro Matsumi (Dragon Road).
+- **Normal:** Passives that live *outside* the Flow economy. The seat's gauge is pinned at `0`, no Flow tiers can be armed or activated, and the power never drains or banks. It is normally always active (full strength), may be dormant until a condition is met (Suzu Ueshige stays neutral until opponents have won more than 30,000 points, then awakens permanently), or — for special cases like normal-type Saki or Kuro — be disabled by a triggering event (Kuro's lasts the rest of the match). A normal power may still carry a single manual activation through `UsePower` (Kuro's Dora Send; Myeonghwa's Windsong). Example: Yuu Matsumi — Hot Dams (Manzu + Chun); Suzu Ueshige — Explosion; Saki's normal-type variant (Ridge Bias); Kuro Matsumi (Dragon Road).
 - The engine routes every hook by type: `powerTypeOf(seat)` reads the roster `meta.type`; normal seats are no-ops against every FlowManager mutation and are ignored by tier-arm commands.
 - The client renders normal-type powers as a **PASSIVE pill** (dashed border, no meter, no Tier console) driven by `evSuperpowerIndicator` events carrying `type: 'normal'` and `gauge: null`.
 
@@ -47,6 +47,7 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 - **Kyouko Suehara (Captain)**: Tournament pragmatist (hyper-speed discards, fundamental anti-monster field suppression).
 - **Hiroe & Kinue Atago (Ace & Defense)**: Sisterhood stance shift (aggressive vanguard pressure pivoting into defensive castle with emergency damage mitigation).
+- **Suzu Ueshige (Vanguard)**: Explosion — normal-type threshold passive: dormant (every draw ×1.0) until opponents have won strictly more than 30,000 points across the match; then permanently active with 6–9 high-number bias ×2.0 (×4.0 on advancing 6–9 tiles) and a Junchan/Chanta completion surge (×2.0 at 1-shanten / ×3.0 at tenpai on needed tiles, stacking to ×8.0 / ×12.0 on 7–9). See the [spec](../characters/14_suzu_ueshige.md).
 
 ### Shiraitodai High (West Tokyo - National Champions)
 
@@ -57,18 +58,19 @@ Every roster power carries a `meta.type`, and both types coexist on the same tab
 
 ### Rinkai Girls' High (East Tokyo)
 
-- **Myeonghwa Choe**: Wind Specialization / Windsong (normal-type passive — starts with three copies of her seat wind and, in South round, three copies of the South round wind; live draws weigh all winds ×3.0; from physical hand 17 onward, immediately switches to a ×3.0 weighted opening deal that overrides the triplet/South guarantee; once per hanchan, sing to grant a ×2.0 luck boost to improving/winning draws for the current round).
+- **Myeonghwa Choe**: Wind Specialization / Windsong (normal-type passive — before hand 17, starts with three copies of her seat wind and, in South round, three copies of the South round wind; from physical hand 17 onward Wind God Ascendant drops the South round-wind ability, keeps the guaranteed seat-wind triplet, and makes her live draws weigh all four winds ×3.0 (live draws have no wind weighting before ascension); once per hanchan, sing to grant a ×2.0 luck boost to improving/winning draws for the current round).
 ---
 
 ## Detailed Character Ability Mechanics
 
 > ### ⚠️ Read this before using this document as a rules reference
 >
-> **Implemented (13 characters)** — these match `engine/powers/rosters/*.js` and the
+> **Implemented (14 characters)** — these match `engine/powers/rosters/*.js` and the
 > per-character specs in [`characters/`](../characters/):
 > Saki Miyanaga, Saki (normal-type variant), Nodoka Haramura, Yuuki Kataoka, Yuuki
 > Kataoka (normal-type variant), Mako Someya, Hisa Takei, Koromo Amae, Koromo Amae
-> (normal-type variant), Kuro Matsumi, Yuu Matsumi, Takami Shibuya, Myeonghwa Choe.
+> (normal-type variant), Kuro Matsumi, Yuu Matsumi, Suzu Ueshige, Takami Shibuya,
+> Myeonghwa Choe.
 >
 > **Design intent only (18 characters)** — Touka Ryuumonbuchi onward. **There is no
 > code and no spec for these.** Several still carry `[unspecified]` markers where a
@@ -487,6 +489,20 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
 - Tier 3 (100% Flow) – Ace Vanguard Rush: Activated upon declaring Riichi. For 2 turns, winning draw weight (Tsumo) multiplies by [unspecified], and opponents cannot call Chi/Pon on her discards.
 - Tier 4 (150% Overdrive) – Unbreakable Castle of South Osaka: Combines Hiroe's firepower with Kinue's defense for 3 turns. Rather than breaking Oshihiki with total Ron bans, any deal-in she incurs is mitigated by 80% (capped at 1,000 points). Winning during this window inflicts a 50% Flow Gauge drain across all three opponents and grants an automatic +2 Han / +20 Fu bonus.
 
+#### 3. Suzu Ueshige (Vanguard)
+
+**Normal-Passive: Explosion — 6–9 Surge / Junchan–Chanta**
+
+*Normal-type power: no Flow cost, no tiers, no manual activation; dormant until activated automatically by opponent-won points.*
+
+- **Dormant & threshold:** she starts every match inactive and all draws are neutral (`×1.0`). A persistent counter (`persistent.suzuOpponentPoints`) accumulates the total points won by other players on settled hands: opponent Ron, Tsumo, each non-Suzu winner of a Double Ron, and Nagashi Mangan all count (even when Suzu is the discarder); Suzu's own wins and exhaustive-draw/noten exchanges do not. Once the counter is **strictly greater than 30,000** (`SUZU_THRESHOLD = 30000`) she activates permanently for the rest of the match. Exactly 30,000 stays dormant. `onSettlement` returns `{ suzuActivated: true }` only on the activating hand.
+- **High-number bias:** while active, every `6`–`9` tile in Manzu, Pinzu and Souzu draws at **×2.0** (`HIGH_NUMBER_BOOST`); `1`–`5` tiles, red fives and honors stay at `×1.0` at this layer.
+- **Advancing bonus:** a `6`–`9` tile that advances her hand (the `hairiOf` wait set of her concealed hand plus melds; kans count as one 3-tile set) draws at **×4.0** (`×2.0` base × `×2.0` `ADVANCING_BOOST`). Other `6`–`9` tiles stay at `×2.0`, and non-`6`–`9` advancing tiles get no advancing layer.
+- **Junchan / Chanta completion surge:** when her hand is 1-shanten or tenpai toward Junchan (Terminal in Each Set) or Chanta (Outside Hand), tiles she needs draw **×2.0** at 1-shanten (`SURGE_ONE_SHANTEN`) and **×3.0** at tenpai (`SURGE_TENPAI`). Locked melds must be legal for the target — only `123`/`789` sequences and terminal triplets/quads for Junchan, plus honor triplets/quads (and honor pairs) for Chanta; any incompatible or malformed meld disqualifies that target. Completed hands must contain at least one terminal sequence, so pure Honroutou / Chinroutou waits are excluded. Surge multipliers stack with the `6`–`9` layers: a needed `7`/`8`/`9` that advances draws **×8.0** at 1-shanten and **×12.0** at tenpai, needed non-`6`–`9` tiles draw ×2.0 / ×3.0, and `6` caps at ×4.0 because it never participates in Junchan or Chanta.
+- **HUD:** the normal passive pill shows `Inactive — N/30,000 opponent points` while dormant and switches to `Active — 6-9 Surge` or the current mode (Junchan/Chanta 1-shanten or tenpai) with advice explaining the stacking weights.
+
+> Canonical source: [`characters/14_suzu_ueshige.md`](../characters/14_suzu_ueshige.md); implementation `engine/powers/rosters/suzu.js` (`createSuzuHooks`, `SUZU_THRESHOLD = 30000`, `HIGH_NUMBER_BOOST = 2.0`, `ADVANCING_BOOST = 2.0`, `SURGE_ONE_SHANTEN = 2.0`, `SURGE_TENPAI = 3.0`).
+
 ### Shiraitodai High
 
 #### 1. Teru Miyanaga (Vanguard Ace & Inter-High Champion)
@@ -566,11 +582,11 @@ Reads supernatural match tempo: if an opponent possesses an active supernatural 
 *Normal-type power: always on at full strength, no Flow cost, no tiers.*
 
 - **Opening wind triplets (hands 1–16):** every opening hand reserves three copies of her seat wind before the wanpai and other hands are dealt. In South round it also reserves three copies of the round wind (South) when distinct; a double wind is three copies total. Remaining slots are filled randomly and tile conservation is exact.
-- **Wind draw affinity:** her live draws weight all four wind kinds (`1z`–`4z`) at ×3.0.
-- **Wind God Ascendant (>16 physical hands):** once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the triplet and South round-wind guarantees are immediately overridden. Her 13-tile opening deal is then resampled with every wind weighted ×3.0 (in addition to live wind weights), regardless of whether South has arrived.
+- **No pre-ascension wind draw affinity:** during hands 1–16 her live draws are unweighted — every tile, including all four winds (`1z`–`4z`), is ×1.0 unless Windsong boosts it.
+- **Wind God Ascendant (>16 physical hands):** once more than 16 physical hands have been played (hand 17 onward, counting dealer repeats and overtime), the South round-wind ability disappears: opening hands still reserve three copies of her seat wind every hand, but never the South round-wind triplet (even in South round). From that hand on her live draws weight all four wind kinds (`1z`–`4z`) at ×3.0; non-winds remain ×1.0.
 
 **Once-per-Hanchan Activation: Windsong (`UsePower`)**
 
-- Sing to boost her luck for the rest of the current round (hand): tiles in `hairiOf(analysisHand).wait` (improving/winning draws) draw at ×2.0, stacking multiplicatively with ×3.0 wind weight. Expires next hand; the one-shot persists for the match. Sent as `{ UsePower: {} }` and broadcast as `PowerActivated` (`event_type: 'WINDSONG'`) with a cut-in, log entry and synthesized wind chime.
+- Sing to boost her luck for the rest of the current round (hand): tiles in `hairiOf(analysisHand).wait` (improving/winning draws) draw at ×2.0. After Wind God Ascendant this stacks multiplicatively with ×3.0 wind weight (a wind wait reaches ×6.0); before ascension a wind wait reaches only ×2.0. Expires next hand; the one-shot persists for the match. Sent as `{ UsePower: {} }` and broadcast as `PowerActivated` (`event_type: 'WINDSONG'`) with a cut-in, log entry and synthesized wind chime.
 
 > Canonical source: [`characters/11_myeonghwa_choe.md`](../characters/11_myeonghwa_choe.md); implementation `engine/powers/rosters/myeonghwa.js` (`WIND_DRAW_WEIGHT = 3.0`, `LUCK_BOOST = 2.0`, `ASCENSION_AFTER_HANDS = 16`).

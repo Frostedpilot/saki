@@ -1145,17 +1145,22 @@ async function main() {
           }
           if (doIt) {
             const o = opts[Math.floor(rand() * opts.length)];
-            const tiles = [disc];
-            for (const nn of o) {
-              const i = P[nx].hand.findIndex((x) => norm(x) === nn + norm(disc)[1]);
-              tiles.push(P[nx].hand.splice(i, 1)[0]);
+            // opts from chiOptions carry actual hand codes ('4m', '0m'), so
+            // remove the exact physical tiles rather than folding 0m to 5m.
+            const picks = [];
+            for (const code of o) {
+              const i = P[nx].hand.findIndex((x, idx) => !picks.includes(idx) && x === code);
+              if (i < 0) return { end: false, next: (nx + 1) % 4 };
+              picks.push(i);
             }
+            const tiles = [disc];
+            for (const i of picks.sort((a, b) => b - a)) tiles.push(P[nx].hand.splice(i, 1)[0]);
             const called = me.discards.pop();
             if (called !== undefined) me.calledDiscards.push(called);
             me.discardsCalled = (me.discardsCalled || 0) + 1;
             P[nx].melds.push({ tiles, open: true, type: 'chi' });
             clearTempFuritenOnCall(P[nx]);
-            console.log(`  ${names[nx]} CHI ${disc} [${o}]`);
+            console.log(`  ${names[nx]} CHI ${disc} [${o.join('+')}]`);
             callsMade++;
             clearAllIppatsu(P);
             const dc = await discardAfterCall(P[nx], nx, jikazeOf, ask, kuikaeBannedChi(tiles[1], tiles[2]));

@@ -788,3 +788,193 @@ describe('lobby and session recovery', () => {
     }
   });
 });
+
+// -------------------------------------------------------- furiten HUD state
+
+describe('furiten state and HUD logs', () => {
+  const callAvailable = (calls: any[], tile: any = { index: 23 }) => ({
+    Event: { CallAvailable: { tile, discarder: 'South', calls } },
+  });
+  const opponentDiscard = (player: number, index: number) => ({
+    Event: { TileDiscarded: { player, tile: { index }, hand: [], is_riichi: false } },
+  });
+
+  test('TileDrawn discard furiten sets persistent state and logs the transition once', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    store.resetLogs();
+
+    socket.emit(tileDrawn({ is_furiten: true, furiten_reason: 'discard' }));
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('discard');
+    const warnings = store.logs.filter((l) => /Furiten Warning/i.test(l.message));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0].details).toMatch(/only Tsumo/i);
+
+    // A second furiten draw while still discard-furiten must not spam the log.
+    socket.emit(tileDrawn({ is_furiten: true, furiten_reason: 'discard', tile: { index: 21 } }));
+    expect(store.logs.filter((l) => /Furiten/i.test(l.message))).toHaveLength(1);
+    expect(store.furiten).toBe(true);
+
+    // The first draw the server reports as non-furiten clears the indicator.
+    socket.emit(tileDrawn({ is_furiten: false, furiten_reason: null, tile: { index: 22 } }));
+    expect(store.furiten).toBe(false);
+    expect(store.furitenReason).toBeNull();
+    const cleared = store.logs.filter((l) => /Furiten cleared/i.test(l.message));
+    expect(cleared).toHaveLength(1);
+  });
+
+  test('a legacy TileDrawn without furiten_reason falls back to discard furiten', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn({ is_furiten: true }));
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('discard');
+  });
+
+  test('server-reported temporary furiten is labelled and explained', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    store.resetLogs();
+    socket.emit(tileDrawn({ is_furiten: true, furiten_reason: 'temp' }));
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('temp');
+    const warning = store.logs.find((l) => /Furiten/i.test(l.message));
+    expect(warning).toBeTruthy();
+    expect(warning!.message).toMatch(/temporary/i);
+    expect(warning!.details).toMatch(/only Tsumo/i);
+  });
+
+  test('passing an available Ron sets temporary furiten immediately and logs it', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    store.resetLogs();
+    socket.emit(callAvailable(['Ron']));
+    expect(store.actions.can_ron).toBe(true);
+    expect(store.furiten).toBe(false);
+
+    store.passAction();
+    expect(socket.sentRaw).toContainEqual({ Action: 'Pass' });
+    expect(store.actions.can_ron).toBe(false);
+    expect(store.actions.call_window).toBe(false);
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('temp');
+    const log = store.logs.find((l) => /Furiten/i.test(l.message));
+    expect(log).toBeTruthy();
+    expect(log!.message).toMatch(/temporary/i);
+    expect(log!.message).toMatch(/passed on a winning tile/i);
+    expect(log!.details).toMatch(/only Tsumo/i);
+
+    // Server semantics: temp furiten clears on the next own draw.
+    socket.emit(tileDrawn({ is_furiten: false, furiten_reason: null }));
+    expect(store.furiten).toBe(false);
+    expect(store.furitenReason).toBeNull();
+    expect(store.logs.some((l) => /Furiten cleared/i.test(l.message))).toBe(true);
+  });
+
+  test('passing when Ron was not offered does not create furiten', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    store.resetLogs();
+    socket.emit(callAvailable([{ Pon: { options: [[{ index: 23 }, { index: 23 }]] } }]));
+    expect(store.actions.can_ron).toBe(false);
+    expect(store.actions.can_pon).toBe(true);
+    store.passAction();
+    expect(store.furiten).toBe(false);
+    expect(store.furitenReason).toBeNull();
+    expect(store.logs.some((l) => /Furiten/i.test(l.message))).toBe(false);
+  });
+
+  test('after passing Ron in riichi, furiten persists on the next own draw', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    store.resetLogs();
+    store.riichiDeclared[store.yourSeat] = true;
+    socket.emit(callAvailable(['Ron']));
+    store.passAction();
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('temp');
+    const warning = store.logs.find((l) => /Furiten/i.test(l.message));
+    expect(warning).toBeTruthy();
+    expect(warning!.message).toMatch(/Riichi/i);
+    expect(warning!.details).toMatch(/only Tsumo/i);
+
+    // The server keeps is_furiten=true with reason 'temp' for a riichi passer;
+    // the riichi fast path auto-discards the drawn tile but furiten stays up.
+    socket.emit(tileDrawn({ is_furiten: true, furiten_reason: 'temp' }));
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('temp');
+    expect(store.logs.filter((l) => /Furiten/i.test(l.message))).toHaveLength(1);
+    expect(store.logs.some((l) => /Furiten cleared/i.test(l.message))).toBe(false);
+  });
+
+  test('a fresh hand resets furiten state', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(tileDrawn({ is_furiten: true, furiten_reason: 'discard' }));
+    expect(store.furiten).toBe(true);
+    socket.emit(gameStarted({ round_number: 2 }));
+    expect(store.furiten).toBe(false);
+    expect(store.furitenReason).toBeNull();
+  });
+});
+
+// -------------------------------------------- client-side Ron / Chi payload
+
+describe('CallAvailable Ron and Chi paths', () => {
+  const callAvailable = (calls: any[], tile: any = { index: 23 }) => ({
+    Event: { CallAvailable: { tile, discarder: 'South', calls } },
+  });
+  const opponentDiscard = (player: number, index: number) => ({
+    Event: { TileDiscarded: { player, tile: { index }, hand: [], is_riichi: false } },
+  });
+
+  test('a Ron offer sets can_ron and callRon sends Action Ron', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(opponentDiscard(1, 23));
+    socket.emit(callAvailable(['Ron']));
+    expect(store.actions.can_ron).toBe(true);
+    expect(store.actions.call_window).toBe(true);
+    expect(store.actions.last_call_tile).toEqual({ index: 23 });
+
+    store.callRon();
+    expect(socket.sentRaw).toContainEqual({ Action: 'Ron' });
+    expect(store.actions.can_ron).toBe(false);
+    expect(store.actions.call_window).toBe(false);
+    expect(store.furiten).toBe(false);
+  });
+
+  test('an intervening TileDiscarded keeps the call window; OtherPlayerDrew closes it', () => {
+    const { store, socket } = makeStore();
+    socket.emit(gameStarted());
+    socket.emit(opponentDiscard(1, 23));
+    socket.emit(callAvailable(['Ron']));
+    expect(store.actions.can_ron).toBe(true);
+
+    // A later broadcast discard must not wipe the pending Ron before we answer.
+    socket.emit(opponentDiscard(2, 9));
+    expect(store.actions.can_ron).toBe(true);
+    expect(store.actions.call_window).toBe(true);
+
+    // The next draw is the server's signal that the window is over.
+    socket.emit({ Event: { OtherPlayerDrew: { player: 3, remaining_tiles: 40 } } });
+    expect(store.actions.can_ron).toBe(false);
+    expect(store.actions.call_window).toBe(false);
+  });
+
+  test('Chi options keep distinct normal-five and red-five ProtocolTiles', () => {
+    const { store, socket } = makeStore();
+    const normal = [{ index: 3 }, { index: 4 }];
+    const red = [{ index: 3 }, { index: 4, red_dora: true }];
+    socket.emit(gameStarted());
+    socket.emit(callAvailable([{ Chi: { options: [normal, red] } }], { index: 4, red_dora: true }));
+    expect(store.actions.can_chi).toBe(true);
+    expect(store.actions.chi_options).toEqual([normal, red]);
+    expect(store.actions.chi_options[0][1].red_dora).toBeUndefined();
+    expect(store.actions.chi_options[1][1].red_dora).toBe(true);
+
+    store.callChi(store.actions.chi_options[1]);
+    expect(socket.sentRaw).toContainEqual({ Action: { Chi: { tiles: red } } });
+  });
+});

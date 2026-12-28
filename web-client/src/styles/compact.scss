@@ -453,6 +453,23 @@
   }
 }
 
+/* Keep the bottom-right own-meld corner clear of the centered HUD: the long
+   furiten hint stays available in the indicator's title/aria-label, but the
+   visible pill is compact enough that the bottom-right corner has room for
+   the calling player's melds. */
+@media (max-width: 1920px) {
+  .zone-bottom-hand .furiten-indicator__hint {
+    display: none;
+  }
+}
+
+/* Keep the expanded Action & Rule Log inside the side gutter so it never
+   covers the bottom-right (own meld) or top-right (right player's meld)
+   corners of the table on narrower viewports. */
+.game-log--expanded {
+  max-width: max(140px, calc((100vw - var(--table-size)) / 2 - 12px));
+}
+
 @keyframes cutinPopLeft {
   from {
     opacity: 0;
@@ -947,5 +964,114 @@
   .lobby-room-actions__start {
     padding: 10px;
     font-size: 0.92rem;
+  }
+}
+
+/* Compact and short laptop viewports (1440×900, 1280×720, 945×872, ...):
+   tighten the bottom call bar so a furiten badge plus several call buttons
+   (including two CHI options) stays on one row, and give the bottom river a
+   larger share of the 1fr tracks than the top river. The bottom discard pond
+   stays top-aligned (nearest the center), so the extra bottom slack sits
+   between the pond and the HUD stack. The meld lane itself is protected by
+   the spacer in board.scss at every viewport. */
+@media (max-width: 1440px), (max-height: 820px) {
+  .board-table {
+    grid-template-rows:
+      var(--top-hand-track) var(--meld-lane) minmax(0, 0.85fr) var(--center-size) minmax(0, 1.15fr)
+      var(--meld-lane) var(--hand-depth);
+  }
+
+  /* Secondary explanatory line only; the full reason stays in the
+     indicator's aria-label/title, and the FURITEN badge + reason label stay. */
+  .zone-bottom-hand .furiten-indicator__hint {
+    display: none;
+  }
+
+  .zone-bottom-hand {
+    .action-bar {
+      gap: 3px;
+      margin-bottom: 2px;
+      padding: 2px 6px;
+    }
+
+    .action-bar__btn {
+      min-height: 26px;
+      padding: 2px 7px;
+      font-size: 0.74rem;
+    }
+
+    .action-bar__prompt {
+      font-size: 0.72rem;
+    }
+
+    .player-flow-bar {
+      gap: 6px;
+      margin-bottom: 2px;
+      padding: 1px 8px;
+    }
+
+    .player-flow-bar__label,
+    .player-flow-bar__value {
+      font-size: 0.68rem;
+    }
+
+    .player-flow-bar__tag {
+      padding: 0 4px;
+      font-size: 0.66rem;
+    }
+  }
+}
+
+/* Narrow viewports (e.g. 945×872): keep the worst-case call bar (FURITEN
+   badge + two CHI options + PASS) under ~320px so the centered bar ends
+   before the expanded bottom-right game log, and give the HUD stack extra
+   river headroom. The reason label is hidden visually only; the indicator's
+   aria-label/title still carries "FURITEN (Discard): ...". */
+@media (max-width: 1100px) {
+  .board-table {
+    grid-template-rows:
+      var(--top-hand-track) var(--meld-lane) minmax(0, 0.8fr) var(--center-size) minmax(0, 1.2fr)
+      var(--meld-lane) var(--hand-depth);
+  }
+
+  .zone-bottom-hand .furiten-indicator__reason {
+    display: none;
+  }
+
+  /* Higher specificity than furiten.scss (imported after this file). */
+  .zone-bottom-hand .furiten-indicator {
+    gap: 3px;
+    margin: 0 1px;
+    padding: 2px 5px;
+    font-size: 0.7rem;
+
+    .furiten-indicator__badge {
+      padding: 1px 5px;
+      font-size: 0.66rem;
+      letter-spacing: 0.8px;
+    }
+  }
+
+  .zone-bottom-hand {
+    .action-bar {
+      gap: 2px;
+      margin-bottom: 2px;
+      padding: 1px 4px;
+    }
+
+    .action-bar__btn {
+      min-height: 26px;
+      padding: 2px 5px;
+      font-size: 0.7rem;
+    }
+
+    .action-bar__prompt {
+      font-size: 0.68rem;
+    }
+
+    .player-flow-bar {
+      margin-bottom: 1px;
+      padding: 1px 6px;
+    }
   }
 }

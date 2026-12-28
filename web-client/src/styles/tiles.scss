@@ -13,6 +13,21 @@
   --disc-pond-w: calc(6 * var(--disc-tile-w) + 6px);
   --disc-pond-h: calc(3 * var(--disc-tile-h) + 6px);
   --center-size: calc(6 * var(--disc-tile-w) + 16px);
+
+  /* Called melds are scaled down and live in their own board lanes. */
+  --meld-tile-w: calc(var(--disc-tile-w) * 0.7);
+  --meld-tile-h: calc(var(--disc-tile-h) * 0.7);
+  --meld-set-h: calc(var(--meld-tile-h) + 6px);
+  --meld-lane: calc(var(--meld-set-h) + 4px);
+
+  /* Side hands hold 0.72-scale tiles rotated onto their side. */
+  --side-hand-tile-w: calc(var(--tile-height) * 0.72);
+  --side-hand-tile-h: calc(var(--tile-width) * 0.72);
+  --side-hand-track: calc(var(--side-hand-tile-w) + 6px);
+  --top-hand-track: calc(var(--tile-height) * 0.72 + 8px);
+
+  /* Center score bars own a fixed band on each edge of the center panel. */
+  --center-score-band: clamp(18px, calc(var(--table-size) * 0.026), 22px);
 }
 
 .mahjong-tile {
@@ -164,8 +179,28 @@
     height: calc(var(--tile-height) * 0.72);
   }
 
+  &__slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+
   &--vertical {
     flex-direction: column;
+    gap: 1px;
+
+    /* Rotated side tiles have a landscape footprint: swap the wrapper box so
+       stacked backs never overlap each other or the hand's grid lane. */
+    .opponent-hand__slot {
+      width: var(--side-hand-tile-w);
+      height: var(--side-hand-tile-h);
+    }
+
+    .opponent-hand__slot .mahjong-tile {
+      width: calc(var(--tile-width) * 0.72);
+      height: calc(var(--tile-height) * 0.72);
+    }
   }
 }
 
@@ -225,27 +260,38 @@
 /* Open Melds (Chi / Pon / Kan) */
 .meld-container {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   align-items: flex-end;
   transform-origin: center center;
+  flex-wrap: nowrap;
 
   // Bottom seat faces north: upright for the viewer.
   &--bottom {
+    flex-direction: row-reverse;
     transform: none;
   }
 
   // Top seat faces south: rotate so tiles read upright from that side.
   &--top {
+    flex-direction: row-reverse;
     transform: rotate(180deg);
   }
 
-  // Left seat (west) faces east: tile-top points east.
+  // Owner-readable four-fold symmetry: bottom 0deg, right 270deg, top 180deg,
+  // left 90deg. Positive CSS angles are clockwise on screen.
+  // Left seat (west) faces east. Anchored bottom-right so the first meld sits
+  // at the bottom-left corner and later melds continue upward.
   &--left {
+    flex-direction: row-reverse;
+    transform-origin: bottom right;
     transform: rotate(90deg);
   }
 
-  // Right seat (east) faces west: tile-top points west.
+  // Right seat (east) faces west. Anchored bottom-right so the first meld sits
+  // at the top-right corner and later melds continue downward.
   &--right {
+    flex-direction: row-reverse;
+    transform-origin: bottom right;
     transform: rotate(-90deg);
   }
 }
@@ -255,9 +301,10 @@
   align-items: flex-end;
   gap: 2px;
   background: rgba(0, 0, 0, 0.45);
-  padding: 2px 3px;
+  padding: 2px;
   border-radius: 4px;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  flex: 0 0 auto;
 
   // Kakan (added kan): visually an upgraded pon — accent the added tile.
   &--kakan {
@@ -270,16 +317,18 @@
     justify-content: center;
 
     .mahjong-tile {
-      width: calc(var(--disc-tile-w) * 0.95);
-      height: calc(var(--disc-tile-h) * 0.95);
+      width: var(--meld-tile-w);
+      height: var(--meld-tile-h);
     }
 
     &.is-rotated {
-      width: calc(var(--disc-tile-h) * 0.95);
-      height: calc(var(--disc-tile-w) * 0.95);
+      width: var(--meld-tile-h);
+      height: var(--meld-tile-w);
+      align-items: center;
+      overflow: visible;
+
       .mahjong-tile {
         transform: rotate(90deg);
-        margin: calc((var(--disc-tile-h) * 0.95 - var(--disc-tile-w) * 0.95) / 2);
       }
     }
   }

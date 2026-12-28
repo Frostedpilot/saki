@@ -117,7 +117,9 @@ export function renderOpponentHand(count: number, isVertical = false): TemplateR
 
   return html`
     <div class="opponent-hand ${verticalClass}">
-      ${dummyArray.map(() => renderTile({ index: 0 }, { show: 'back' }))}
+      ${dummyArray.map(
+        () => html`<span class="opponent-hand__slot">${renderTile({ index: 0 }, { show: 'back' })}</span>`
+      )}
     </div>
   `;
 }

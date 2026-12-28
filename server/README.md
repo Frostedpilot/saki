@@ -52,7 +52,7 @@ Browser (WASM client)  ←→  WebSocket (JSON, protocol v6)  ←→  index.js (
 
 - **Hanchan**: 8 rounds (East 1–4 + South 1–4)
 - **1 human** (host seat 0) + **3 CPU** seats
-- **Saki power framework**: each seat can be assigned any of the **thirteen**
+- **Saki power framework**: each seat can be assigned any of the **fourteen**
   registered Saki-character rosters from a dedicated character screen. It appears
   as part of room creation — after picking a game mode (Create Room →
   モード選択 → 東風), the host assigns one character per seat before the room is
@@ -65,7 +65,7 @@ Browser (WASM client)  ←→  WebSocket (JSON, protocol v6)  ←→  index.js (
 ## Character powers
 
 The character screen (host only) assigns one character per seat; `None`
-disables powers for that seat. All thirteen rosters live in
+disables powers for that seat. All fourteen rosters live in
 `engine/powers/rosters/`:
 
 | Registry key | Roster file | Character | Power type |
@@ -83,8 +83,9 @@ disables powers for that seat. All thirteen rosters live in
 | `kuro` | `kuro.js` | Kuro Matsumi (Achiga) | **normal** |
 | `takami` | `takami.js` | Takami Shibuya (Shiraitodai) | **normal** |
 | `myeonghwa` | `myeonghwa.js` | Myeonghwa Choe (Rinkai) | **normal** |
+| `suzu` | `suzu.js` | Suzu Ueshige (Himematsu) | **normal** |
 
-Seven are **normal-type** passives: they sit outside the Flow economy (gauge pinned
+Eight are **normal-type** passives: they sit outside the Flow economy (gauge pinned
 at 0, no tiers) and the client renders a `PASSIVE` pill instead of a meter. Kuro
 also has a one-shot manual activation (`UsePower`) that sends a chosen dora to an
 opponent's next draw, and her starting-hand tiles follow the same hypergeometric
@@ -97,15 +98,21 @@ interacts); normal Yuuki's power stays active while she
 remains the first East dealer (dealer repeats included) and opponent calls halve
 her draw boost for the rest of the round; Takami harvests her own first discard
 each hand into her All-Last starting hand; Myeonghwa opens with guaranteed seat
-wind triplets (and the South round wind in South), weights live winds ×3.0,
-switches to a ×3.0 wind-weighted opening after 16 physical hands, and can sing
-once per hanchan (`UsePower`) for a ×2.0 luck boost on improving/winning draws
-for the current round; normal Koromo runs a repeating 8-hand
+wind triplets (plus the South round wind in South before hand 17); after 16
+physical hands Wind God Ascendant keeps the seat-wind triplet, drops the South
+round-wind ability, and weights live wind draws ×3.0; she can sing once per
+hanchan (`UsePower`) for a ×2.0 luck boost on improving/winning draws for the
+current round; normal Koromo runs a repeating 8-hand
 lunar cycle (advancing on every hand including dealer repeats) whose illumination
 scales draw weights, high-value dora/yakuhai bias, opponent useless-tile
 attraction and clouding by opponent calls (4 calls = 50% floor), with a locked
-Haitei anchor guaranteeing a winning final tile below 20 live tiles. See
-`docs/references/abilities.md` and `docs/repo/protocol.md`.
+Haitei anchor guaranteeing a winning final tile below 20 live tiles; Suzu Ueshige
+starts dormant with neutral draws and accumulates every opponent-won point
+(Ron, Tsumo, each Double Ron winner, Nagashi Mangan) across the match, then
+awakens permanently once the total strictly exceeds 30,000 to boost 6–9 tiles
+×2.0 (×4.0 when advancing) and add a Junchan/Chanta completion surge (×2.0 at
+1-shanten / ×3.0 at tenpai on needed tiles, stacking to ×8.0 / ×12.0 on 7–9).
+See `docs/references/abilities.md` and `docs/repo/protocol.md`.
 
 `ROSTERS` lives in `server/rosters.js`, not `room.js`: each roster is registered
 through `loadRoster(key, loader)`, which logs a warning naming the key if the module
@@ -198,4 +205,4 @@ server, connects a mock protocol v6 client, and drives complete matches through
 conservation). The remaining suites cover abortive draws (`aborts.test.js`), settlement,
 validation/turn-clock rules, the call window, action-event ordering, static HTTP, the yaku
 map, journals, the scripted headless table, room leave, power wiring, and the
-character rosters (Kuro, Yuuki-normal, Takami, Koromo-normal, Myeonghwa).
+character rosters (Kuro, Yuuki-normal, Takami, Koromo-normal, Myeonghwa, Suzu).

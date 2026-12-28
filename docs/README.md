@@ -10,7 +10,7 @@ documentation and planning workflow, see
 | Folder | Contents |
 | --- | --- |
 | [`repo/`](repo/README.md) | Core technical specs: architecture, engine design & implementation, protocol v6, turn-loop merge, known issues, provenance |
-| [`characters/`](characters/README.md) | Canonical per-character power specs (`01_`–`13_`, matching `engine/powers/rosters/`) |
+| [`characters/`](characters/README.md) | Canonical per-character power specs (`01_`–`14_`, matching `engine/powers/rosters/`) |
 | [`guides/`](guides/README.md) | Actionable how-to guides: documentation workflow, local development, coding conventions |
 | [`plans/`](plans/README.md) | Active implementation plans for delegation to subagents |
 | [`completed-plans/`](completed-plans/README.md) | Archived plans moved here after completion and verification |
@@ -59,15 +59,16 @@ When two documents disagree, resolve it in this order:
 
 ### Character documents ([`characters/`](characters/README.md))
 
-All 13 shipped powers have canonical specs (`01_saki_miyanaga.md` through
-`13_yuu_matsumi.md`), including `12_saki_miyanaga_normal.md` for `saki-normal`
-and `13_yuu_matsumi.md` for `yuu` (Yuu Matsumi, `engine/powers/rosters/achiga.js`).
+All 14 shipped powers have canonical specs (`01_saki_miyanaga.md` through
+`14_suzu_ueshige.md`), including `12_saki_miyanaga_normal.md` for `saki-normal`,
+`13_yuu_matsumi.md` for `yuu` (Yuu Matsumi, `engine/powers/rosters/achiga.js`) and
+`14_suzu_ueshige.md` for `suzu` (Suzu Ueshige, `engine/powers/rosters/suzu.js`).
 
 ### Reference documents ([`references/`](references/README.md))
 
 | Doc | Notes |
 | --- | --- |
-| [`references/abilities.md`](references/abilities.md) | Full cast catalog — 13 implemented, ~18 design intent |
+| [`references/abilities.md`](references/abilities.md) | Full cast catalog — 14 implemented, ~18 design intent |
 | [`references/saki-characters.md`](references/saki-characters.md) | Franchise lore and full cast (not an implementation doc) |
 | [`references/reference-riichi-advanced.md`](references/reference-riichi-advanced.md) | Notes on the upstream Elixir/Rust/Z3 engine (cites gitignored `reference/`) |
 

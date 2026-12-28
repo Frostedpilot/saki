@@ -58,6 +58,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     store.kuikaeBannedIndices = [];
     store.lastDiscarderSeat = -1;
     store.lastDiscard = null;
+    store.resetFuriten();
     store.resetTurnActions();
     store.resetCalls();
     store.resetRoundTurnBank();
@@ -103,13 +104,10 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     else store.pendingKanIndex = td.tile.index;
 
     store.addLog('turn', `You drew ${tileToFace(td.tile)}. Wall remaining: ${td.remaining_tiles}.`);
-    if (td.is_furiten) {
-      store.addLog(
-        'rule',
-        'Furiten Warning: You are in Furiten!',
-        "Your discard river contains one of your winning waits. You cannot declare Ron off other players' discards. You can only win by self-draw (Tsumo)."
-      );
-    }
+    // Server-authoritative furiten state for our seat. Only transitions are
+    // logged; the persistent HUD indicator stays up while furiten is true,
+    // including across turns where no action buttons are shown.
+    store.applyFuriten(Boolean(td.is_furiten), td.is_furiten ? td.furiten_reason || 'discard' : null);
     if (td.can_tsumo) {
       store.addLog('win', `Tsumo Available on ${tileToFace(td.tile)}!`);
     } else if (td.can_tsumo_reason === 'no-yaku') {
@@ -449,6 +447,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     };
     store.resetCalls();
     store.resetTurnActions();
+    store.resetFuriten();
     store.leaveConfirmOpen = false;
 
     const yakuNames = (store.roundEndModal.yakuList || []).map((y) => `${y.name} (${y.han} han)`).join(', ');
@@ -479,6 +478,7 @@ export function applyGameEvent(store: GameStore, ev: any): void {
     };
     store.resetCalls();
     store.resetTurnActions();
+    store.resetFuriten();
     store.leaveConfirmOpen = false;
 
     const tenpaiNames = tenpaiSeats.map((s: number) => store.getSeatName(s)).join(', ');

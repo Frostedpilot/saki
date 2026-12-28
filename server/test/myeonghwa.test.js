@@ -125,25 +125,33 @@ test('real Table opening hand: seat-wind triplet, normal HUD status, harvest + s
   assert.equal(indicator.gauge, null);
   assert.equal(indicator.activation_available, true);
   assert.match(indicator.status, /seat wind/);
+  assert.equal(t.ctx.state.powers.hooksFor(0).onPowerDraw('2z', t.ctx.state), 1.0);
 
   assert.ok(t.journal.actions.some((a) => a[0] === 'harvest' && a[1] === 0));
   assert.ok(t.journal.actions.some((a) => a[0] === 'shape' && a[1] === 0));
   assert.doesNotThrow(() => replay.verifyJournal(t.journal));
 });
 
-test('real Table hand 17: switches to weighted wind opening with a shape journal (no harvest reservation)', async () => {
+test('real Table hand 17 in South: keeps the seat-wind triplet, drops South, and weights live winds x3', async () => {
   const seed = 78;
   const { t } = realTable(seed, ['myeonghwa', 'none', 'none', 'none']);
+  t.kyoku = 4; // South 1: before ascension this hand would reserve East + South triplets
   t.persistentPowerState[0].myeonghwaHands = 16;
   await t.playOneHand();
 
   assert.equal(t.persistentPowerState[0].myeonghwaHands, 17);
-  assert.equal(t.ctx.state.dealShape[0].mode, 'weighted');
-  assert.equal(
-    t.journal.actions.some((a) => a[0] === 'harvest' && a[1] === 0),
-    false
-  );
+  assert.equal(t.ctx.state.bakaze, 2);
+  assert.equal(t.ctx.state.dealShape[0].mode, 'harvest');
+  assert.deepEqual([...t.ctx.state.dealShape[0].reserved], ['1z', '1z', '1z']);
+  const hand = t.ctx.state.players[0].hand;
+  assert.equal(hand.length, 13);
+  assert.ok(hand.filter((x) => x === '1z').length >= 3);
+  const hooks = t.ctx.state.powers.hooksFor(0);
+  for (const wind of ['1z', '2z', '3z', '4z']) {
+    assert.equal(hooks.onPowerDraw(wind, t.ctx.state), 3.0, wind);
+  }
+  assert.equal(hooks.onPowerDraw('5m', t.ctx.state), 1.0);
+  assert.ok(t.journal.actions.some((a) => a[0] === 'harvest' && a[1] === 0));
   assert.ok(t.journal.actions.some((a) => a[0] === 'shape' && a[1] === 0));
-  assert.equal(t.ctx.state.players[0].hand.length, 13);
   assert.doesNotThrow(() => replay.verifyJournal(t.journal));
 });

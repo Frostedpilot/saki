@@ -88,10 +88,11 @@ Supernatural effects hook cleanly into the engine across four lifecycle phases w
 All powers are classified by `meta.type` (`'flow'` default, or `'normal'`), and both types coexist on the same seat grid.
 
 - **Flow seats** participate in the classic gauge economy. Each hand the FlowManager pre-charges flow seats (server convention: 50 base), seats arm Tiers 1–4, and `ActivateTier` spends gauge on tradecraft draws, dead-wall reroutes, and wall manipulation.
-- **Normal seats** are always-on passives *outside* the economy:
+- **Normal seats** are passives *outside* the economy:
   - `FlowManager.setMode(seat, MODE_NORMAL)` pins the gauge at `0`; every mutation — `addFlow`, `drainFlow`, `consume`, `consumeAll`, `onLegalDiscard` — is a guaranteed no-op for that seat.
   - `setArmedTier` silently ignores normal seats.
   - The dispatcher routes hooks by type via `powerTypeOf(seat)`; `maybeActivateTurnPower` (fires `onTurnStart`) and `maybeActivateTier` (fires `onKanDeclared` at kan-commit time) enter short normal-type branches that pass `armedTier: 0` and skip gauge accounting.
+- **Dormant-to-active passives:** a normal seat may still own a persistent match-long counter on its per-seat `persistentPowerState` object. Suzu Ueshige (`suzu`) is the model: her `onSettlement` accumulator of opponent-won points starts neutral at `×1.0` and switches the same read-only `onPowerDraw` weights on permanently once the total passes `30,000`; the gauge remains pinned at `0` throughout.
 - **Global kan fan-out:** `broadcastPlayerKan(kanSeat, state)` forwards every committed kan to all registered hooks so normal-type weaknesses (e.g. Saki's "an opponent kan disables me for the hand") can react without wiring each table mech.
 - **Wire format:** `evSuperpowerIndicator` gains `type` (default `'flow'`) and sends `gauge: null` + empty tier list for normal seats; the client renders them as **PASSIVE** pills instead of meter + tier consoles.
 
@@ -141,6 +142,7 @@ To make the codebase modular, extensible, and clean, every character power in th
 * **Examples:**
   * *Yuu Matsumi:* Applies $W(t) \times 2.0$ to all Manzu tiles and the Red Dragon (`7z`)
     (`MANZU_CHUN_BIAS = 2.0` in `engine/powers/rosters/achiga.js`).
+  * *Suzu Ueshige:* Threshold-triggered shaper — neutral `×1.0` draws until opponents have won strictly more than `30,000` points across the match, then permanently `×2.0` on `6`–`9` number tiles, `×4.0` on advancing `6`–`9` tiles, and `×2.0`/`×3.0` on tiles needed for Junchan/Chanta at 1-shanten/tenpai (stacking to `×8.0`/`×12.0` on `7`–`9`; `6` caps at `×4.0`). See `engine/powers/rosters/suzu.js`.
   * *Kaori Senoo:* Applies $W(t) \times 3.0$ for terminal and honor tiles when on the `Kokushi_Musou` trajectory.
   * *Nodoka Haramura:* Applies $W(t) \propto \text{UkeireGain}(t)$ based on mathematical 5-block theory.
   * *Yuuki Kataoka:* Applies $W(t) \times 1.6$ for simple numbers (`2–8`) during East rounds.
@@ -262,12 +264,13 @@ engine/
         ├── achiga.js        # Yuu Matsumi / Achiga Girls Academy (normal-type passive)
         ├── kuro.js          # Kuro Matsumi (normal-type dora siphon + one-shot dora send)
         ├── takami.js        # Takami Shibuya (normal-type All-Last harvest starting hand)
-        └── myeonghwa.js     # Myeonghwa Choe (normal-type wind triplets + Windsong luck boost)
+        ├── myeonghwa.js     # Myeonghwa Choe (normal-type wind triplets, Wind God Ascendant + Windsong luck boost)
+        └── suzu.js          # Suzu Ueshige (normal-type threshold passive: 6–9 Surge + Junchan/Chanta completion surge)
 ```
 
-**Coverage:** 13 of ~28 documented characters are implemented — **6 Flow** (`saki`,
-`nodoka`, `yuuki`, `mako`, `hisa`, `koromo`) and **7 Normal** (`saki-normal`,
-`yuuki-normal`, `koromo-normal`, `yuu`, `kuro`, `takami`, `myeonghwa`). There is no
+**Coverage:** 14 of ~28 documented characters are implemented — **6 Flow** (`saki`,
+`nodoka`, `yuuki`, `mako`, `hisa`, `koromo`) and **8 Normal** (`saki-normal`,
+`yuuki-normal`, `koromo-normal`, `yuu`, `kuro`, `takami`, `myeonghwa`, `suzu`). There is no
 `ryuumonbuchi.js` or `shiraitodai.js` — the school groupings in §5 describe *design
 intent* for future rosters, not existing files. See `docs/repo/known-issues.md`.
 
@@ -308,8 +311,8 @@ function executeDrawStep(seat, state) {
 2. **Fluid Counterplay:** Opponents calling Chi/Pon/Kan naturally alters wall counts and timeline progression, mirroring the anime's core tactical interplay.
 3. **Modular & Scalable:** A new character *can* be created by combining the 6 primitive
    archetypes without touching the core Riichi engine — see the hook contract in
-   `docs/guides/conventions.md`. **Status: 13 of ~28 documented characters are implemented
-   (6 Flow + 7 Normal).** The
+   `docs/guides/conventions.md`. **Status: 14 of ~28 documented characters are implemented
+   (6 Flow + 8 Normal).** The
    "50+ cast" figure is the size of the franchise cast, not a roadmap commitment; there
    is no plan mapping the documented roster to build order.
 4. **Authentic Pacing:** Preserves the authentic tension, defense, and drama of competitive Riichi Mahjong.

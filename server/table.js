@@ -872,15 +872,22 @@ class Table {
     return out;
   }
 
-  furitenNow(me) {
+  // Furiten reason for the client/diagnostics: 'temp' (passed ron, includes
+  // permanent riichi furiten) takes precedence, then 'discard' (any current
+  // winning-shape wait in own discards incl. called discards), else null.
+  // Temp (passed-ron) furiten blocks ron just like discard furiten; tryRon
+  // enforces both, so the indicator must reflect both.
+  furitenReason(me) {
     const waits = H.getWaits({ ...me, hand: this.concealed13(me) }, this.ctx.players, this.ctx.dead, {
       dora: [],
       bakaze: this.ctx.bakaze,
       jikaze: P.jikazeOf(me.seat, this.ctx.dealer),
     });
-    // Temp (passed-ron) furiten blocks ron just like discard furiten; tryRon
-    // enforces both, so the indicator must reflect both.
-    return me.tempFuriten === true || H.isDiscardFuriten(me, waits);
+    return H.furitenReason(me, waits);
+  }
+
+  furitenNow(me) {
+    return this.furitenReason(me) !== null;
   }
 
   // Opt-in tile-conservation guard (`SAKI_INVARIANTS=1`). Development assertion,
@@ -992,6 +999,7 @@ class Table {
   emitDraw(seat, drawn, { tsumoScore, wantTsumo, tsumoReason }) {
     const ctx = this.ctx;
     const me = ctx.players[seat];
+    const furitenReason = this.furitenReason(me);
     if (!wantTsumo && tsumoReason && tsumoReason !== 'noten') {
       // Only noisy when the shape is complete but unwinable: that is the
       // "I have yaku but cannot tsumo" / "I am tenpai but cannot win" confusion.
@@ -1013,7 +1021,8 @@ class Table {
           canTsumo: wantTsumo,
           canTsumoReason: tsumoReason,
           canRiichi: this.canRiichiNow(me),
-          isFuriten: this.furitenNow(me),
+          isFuriten: furitenReason !== null,
+          furitenReason,
         })
       )
     );
@@ -1657,6 +1666,7 @@ class Table {
     const trs = this.scoreFor(seat, rt, { tsumo: true, kan: true, last: false, tenhou: false });
     const wantTsumo = this.isAWin(trs) && this.winMeetsFloor(trs);
     const tsumoReason = wantTsumo ? null : this.tsumoBlockReason(seat, trs);
+    const furitenReason = this.furitenReason(me);
 
     // Emit Rinshan draw events
     this.room.sendTo(
@@ -1668,7 +1678,8 @@ class Table {
           canTsumo: wantTsumo,
           canTsumoReason: tsumoReason,
           canRiichi: this.canRiichiNow(me),
-          isFuriten: this.furitenNow(me),
+          isFuriten: furitenReason !== null,
+          furitenReason,
         })
       )
     );
@@ -2207,7 +2218,7 @@ class Table {
             })
           );
           console.log(`[bridge] NAGASHI MANGAN P${w} +${scorePoints}`);
-          this.settlePowerHook({ type: 'tsumo', winner: w, tag: 'NAGASHI' });
+          this.settlePowerHook({ type: 'tsumo', winner: w, points: totals[w], tag: 'NAGASHI' });
         }
         return { aborted: false, nagashiSeats: order };
       }

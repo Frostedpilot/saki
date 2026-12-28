@@ -14,6 +14,7 @@ import { render } from 'lit-html';
 
 import { renderPlayerHand, renderOpponentHand, type HandProps } from './hand';
 import { renderActionBar } from './action-bar';
+import { makeStore } from '../state/test-harness';
 
 function mount(template: any): HTMLElement {
   const host = document.createElement('div');
@@ -30,6 +31,8 @@ function fakeStore(over: Record<string, any> = {}) {
     riichiDeclared: [false, false, false, false],
     yourSeat: 0,
     isRiichiMode: false,
+    furiten: false,
+    furitenReason: null as 'discard' | 'temp' | null,
     riichiCandidateIndices: new Set<number>(),
     hoveredDiscardWaitHint: null as any,
     drawnTile: null as any,
@@ -48,6 +51,7 @@ function fakeStore(over: Record<string, any> = {}) {
     hovered: [] as any[],
     hoveredDiscard: [] as any[],
     calls: [] as string[],
+    chiChoices: [] as any[],
     discarded: [] as any[],
     setHoveredTile(t: any) {
       this.hovered.push(t);
@@ -79,8 +83,9 @@ function fakeStore(over: Record<string, any> = {}) {
     callPon() {
       this.calls.push('callPon');
     },
-    callChi() {
+    callChi(chosen?: any[]) {
       this.calls.push('callChi');
+      this.chiChoices.push(chosen);
     },
     callKan(i: number) {
       this.calls.push('callKan:' + i);
@@ -616,5 +621,221 @@ describe('renderActionBar', () => {
     const host = mount(renderActionBar(store));
     expect(btn(host, 'TSUMOGIRI')).toBeNull();
     expect(btn(host, 'RON')).toBeTruthy();
+  });
+
+  // ---------------------------------------------------- chi 5 vs red 0
+
+  const chiButtons = (host: HTMLElement): HTMLElement[] =>
+    [...host.querySelectorAll('button.chi-option')] as HTMLElement[];
+
+  test('multi-option CHI distinguishes a normal-five choice from a red-five choice', () => {
+    const store = fakeStore();
+    store.actions.can_chi = true;
+    store.actions.call_window = true;
+    const normal = [tile(3), tile(4)]; // 4m + normal 5m
+    const red = [tile(3), tile(4, true)]; // 4m + red 5m (0m)
+    store.actions.chi_options = [normal, red];
+
+    const host = mount(renderActionBar(store));
+    const buttons = chiButtons(host);
+    expect(buttons).toHaveLength(2);
+
+    const [normalBtn, redBtn] = buttons;
+    expect(normalBtn.textContent).toContain('CHI 4m5m');
+    expect(normalBtn.textContent).not.toContain('赤5');
+    expect(redBtn.textContent).toContain('CHI 4m0m');
+    expect(redBtn.textContent).toContain('赤5');
+    expect(normalBtn.textContent!.trim()).not.toBe(redBtn.textContent!.trim());
+
+    const normalTitle = normalBtn.getAttribute('title') || '';
+    const redTitle = redBtn.getAttribute('title') || '';
+    expect(normalTitle).not.toBe(redTitle);
+    expect(normalTitle).toContain('normal five');
+    expect(redTitle).toContain('red five');
+
+    expect(normalBtn.getAttribute('data-red-five')).toBe('false');
+    expect(redBtn.getAttribute('data-red-five')).toBe('true');
+    expect(normalBtn.classList.contains('chi-option--aka')).toBe(false);
+    expect(redBtn.classList.contains('chi-option--aka')).toBe(true);
+  });
+
+  test('clicking each CHI option sends that exact option array to callChi', () => {
+    const store = fakeStore();
+    store.actions.can_chi = true;
+    store.actions.call_window = true;
+    const normal = [tile(3), tile(4)];
+    const red = [tile(3), tile(4, true)];
+    store.actions.chi_options = [normal, red];
+
+    const [normalBtn, redBtn] = chiButtons(mount(renderActionBar(store)));
+    normalBtn.dispatchEvent(new Event('click'));
+    redBtn.dispatchEvent(new Event('click'));
+
+    expect(store.calls).toEqual(['callChi', 'callChi']);
+    expect(store.chiChoices).toEqual([normal, red]);
+    expect(store.chiChoices[0][1].red_dora).toBeUndefined();
+    expect(store.chiChoices[1]).toEqual([{ index: 3 }, { index: 4, red_dora: true }]);
+  });
+
+  test('a single CHI option stays compact and still calls callChi with no argument', () => {
+    const store = fakeStore();
+    store.actions.can_chi = true;
+    store.actions.call_window = true;
+    store.actions.chi_options = [[tile(3), tile(4)]];
+    const host = mount(renderActionBar(store));
+    expect(chiButtons(host)).toHaveLength(0);
+    const chi = btn(host, 'CHI')!;
+    expect(chi.textContent!.trim()).toBe('CHI');
+    expect(chi.textContent).not.toContain('4m');
+    chi.dispatchEvent(new Event('click'));
+    expect(store.calls).toEqual(['callChi']);
+    expect(store.chiChoices).toEqual([undefined]);
+  });
+
+  // ------------------------------------------------- persistent furiten HUD
+
+  test('discard furiten shows a persistent indicator even with no action buttons', () => {
+    const store = fakeStore({ furiten: true, furitenReason: 'discard' });
+    const host = mount(renderActionBar(store));
+    expect(host.querySelector('.action-bar')).toBeNull();
+    const indicator = host.querySelector('.furiten-indicator') as HTMLElement | null;
+    expect(indicator).not.toBeNull();
+    expect(indicator!.classList.contains('furiten-indicator--discard')).toBe(true);
+    expect(indicator!.textContent).toContain('FURITEN');
+    expect(indicator!.textContent).toContain('Discard');
+    expect(indicator!.textContent).toContain('Tsumo');
+    const title = indicator!.getAttribute('title') || '';
+    expect(title).toMatch(/discard river/i);
+    expect(title).toMatch(/only win by Tsumo/i);
+  });
+
+  test('no furiten indicator is rendered when the player is not furiten', () => {
+    const store = fakeStore();
+    expect(mount(renderActionBar(store)).querySelector('.furiten-indicator')).toBeNull();
+  });
+
+  test('temporary furiten stays visible during a call window alongside the call buttons', () => {
+    const store = fakeStore({ furiten: true, furitenReason: 'temp' });
+    store.actions.call_window = true;
+    store.actions.can_ron = true;
+    store.actions.can_pon = true;
+    store.actions.can_chi = true;
+    store.actions.chi_options = [
+      [tile(3), tile(4)],
+      [tile(3), tile(4, true)],
+    ];
+    const host = mount(renderActionBar(store));
+    expect(btn(host, 'RON')).toBeTruthy();
+    expect(btn(host, 'PASS')).toBeTruthy();
+    const indicator = host.querySelector('.action-bar .furiten-indicator') as HTMLElement | null;
+    expect(indicator).not.toBeNull();
+    expect(indicator!.classList.contains('furiten-indicator--temp')).toBe(true);
+    expect(indicator!.textContent).toContain('Temporary');
+    expect(indicator!.textContent).toContain('win by Tsumo only');
+    const title = indicator!.getAttribute('title') || '';
+    expect(title).toMatch(/passed on an available Ron/i);
+    expect(title).toMatch(/only win by Tsumo/i);
+  });
+
+  test('furiten indicator is shown during riichi mode and the riichi TSUMOGIRI bar', () => {
+    const riichiMode = fakeStore({
+      furiten: true,
+      furitenReason: 'temp',
+      isRiichiMode: true,
+      riichiDeclared: [true, false, false, false],
+    });
+    const modeHost = mount(renderActionBar(riichiMode));
+    expect(modeHost.querySelector('.furiten-indicator')).not.toBeNull();
+    expect(modeHost.querySelector('.action-bar--riichi-mode .furiten-indicator')).not.toBeNull();
+
+    const riichiTurn = fakeStore({
+      furiten: true,
+      furitenReason: 'temp',
+      riichiDeclared: [true, false, false, false],
+    });
+    riichiTurn.actions.can_discard = true;
+    riichiTurn.drawnTile = tile(20);
+    const turnHost = mount(renderActionBar(riichiTurn));
+    expect(btn(turnHost, 'TSUMOGIRI')).toBeTruthy();
+    expect(turnHost.querySelector('.action-bar .furiten-indicator')).not.toBeNull();
+  });
+
+  test('riichi passed-Ron furiten explains that it lasts for the rest of the hand', () => {
+    const store = fakeStore({
+      furiten: true,
+      furitenReason: 'temp',
+      riichiDeclared: [true, false, false, false],
+    });
+    const indicator = mount(renderActionBar(store)).querySelector('.furiten-indicator') as HTMLElement;
+    const title = indicator.getAttribute('title') || '';
+    expect(title).toMatch(/Riichi furiten/i);
+    expect(title).toMatch(/rest of this hand/i);
+    expect(title).toMatch(/only win by Tsumo/i);
+    expect(indicator.textContent).toContain('Temporary');
+  });
+
+  // ------------------------------------------- real store RON / chi payload
+
+  test('a real CallAvailable Ron renders RON and clicking sends Action Ron', () => {
+    const { store, socket } = makeStore();
+    socket.emit({
+      Event: {
+        CallAvailable: { tile: { index: 23 }, discarder: 'South', calls: ['Ron'] },
+      },
+    });
+    expect(store.actions.can_ron).toBe(true);
+    const host = mount(renderActionBar(store));
+    const ron = btn(host, 'RON');
+    expect(ron).toBeTruthy();
+    ron!.dispatchEvent(new Event('click'));
+    expect(socket.sentRaw).toContainEqual({ Action: 'Ron' });
+    expect(store.actions.can_ron).toBe(false);
+    expect(host.querySelector('.action-bar')).not.toBeNull();
+  });
+
+  test('passing an available Ron immediately shows temporary furiten with no buttons left', () => {
+    const { store, socket } = makeStore();
+    socket.emit({
+      Event: {
+        CallAvailable: { tile: { index: 23 }, discarder: 'South', calls: ['Ron'] },
+      },
+    });
+    const callHost = mount(renderActionBar(store));
+    expect(btn(callHost, 'PASS')).toBeTruthy();
+    btn(callHost, 'PASS')!.dispatchEvent(new Event('click'));
+
+    expect(store.furiten).toBe(true);
+    expect(store.furitenReason).toBe('temp');
+    expect(socket.sentRaw).toContainEqual({ Action: 'Pass' });
+    expect(store.logs.some((l) => /temporary/i.test(l.message) && /passed on a winning tile/i.test(l.message))).toBe(
+      true
+    );
+
+    const afterHost = mount(renderActionBar(store));
+    expect(afterHost.querySelector('.action-bar')).toBeNull();
+    const indicator = afterHost.querySelector('.furiten-indicator') as HTMLElement | null;
+    expect(indicator).not.toBeNull();
+    expect(indicator!.classList.contains('furiten-indicator--temp')).toBe(true);
+    expect(indicator!.textContent).toContain('Temporary');
+  });
+
+  test('a real red-five chi option click sends the exact red_dora payload', () => {
+    const { store, socket } = makeStore();
+    const normal = [{ index: 3 }, { index: 4 }];
+    const red = [{ index: 3 }, { index: 4, red_dora: true }];
+    socket.emit({
+      Event: {
+        CallAvailable: {
+          tile: { index: 4 },
+          discarder: 'South',
+          calls: [{ Chi: { options: [normal, red] } }],
+        },
+      },
+    });
+    const buttons = chiButtons(mount(renderActionBar(store)));
+    expect(buttons).toHaveLength(2);
+    buttons[1].dispatchEvent(new Event('click'));
+    expect(socket.sentRaw).toContainEqual({ Action: { Chi: { tiles: red } } });
+    expect(socket.sentRaw).not.toContainEqual({ Action: { Chi: { tiles: normal } } });
   });
 });

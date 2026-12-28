@@ -1,0 +1,130 @@
+/* Persistent furiten warning + Chi red-five option accent.
+   Imported from main.scss; kept out of layout-owned board.scss/compact.scss. */
+
+.furiten-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  margin: 0 2px;
+  padding: 5px 11px;
+  border: 1.5px solid #fb923c;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(124, 45, 18, 0.97), rgba(69, 10, 10, 0.97));
+  color: #fff7ed;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow:
+    0 0 0 1px rgba(251, 146, 60, 0.25),
+    0 0 14px rgba(249, 115, 22, 0.4);
+  z-index: 101;
+  animation: furitenPulse 1.9s ease-in-out infinite;
+
+  &__badge {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #f97316;
+    color: #1c0a00;
+    font-size: 0.74rem;
+    font-weight: 900;
+    letter-spacing: 1.2px;
+  }
+
+  &__reason {
+    color: #fed7aa;
+    font-weight: 800;
+  }
+
+  &__hint {
+    color: #fdba74;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.1px;
+  }
+
+  &--discard {
+    border-color: #f87171;
+    background: linear-gradient(180deg, rgba(127, 29, 29, 0.97), rgba(69, 10, 10, 0.97));
+    box-shadow:
+      0 0 0 1px rgba(248, 113, 113, 0.25),
+      0 0 14px rgba(248, 113, 113, 0.4);
+
+    .furiten-indicator__badge {
+      background: #f87171;
+      color: #2b0707;
+    }
+
+    .furiten-indicator__reason {
+      color: #fecaca;
+    }
+
+    .furiten-indicator__hint {
+      color: #fca5a5;
+    }
+  }
+}
+
+@keyframes furitenPulse {
+  0%,
+  100% {
+    box-shadow:
+      0 0 0 1px rgba(251, 146, 60, 0.22),
+      0 0 10px rgba(249, 115, 22, 0.32);
+  }
+  50% {
+    box-shadow:
+      0 0 0 1px rgba(251, 146, 60, 0.4),
+      0 0 18px rgba(249, 115, 22, 0.6);
+  }
+}
+
+/* Chi option that uses the red five: distinct red styling and 赤5 tag. */
+.action-bar__btn.chi-option--aka {
+  border-color: #f87171;
+  background: linear-gradient(180deg, #7f1d1d, #450a0a);
+  color: #fff1f2;
+  box-shadow: inset 0 0 0 1px rgba(254, 202, 202, 0.18);
+
+  .chi-option__aka {
+    margin-left: 3px;
+    color: #fecaca;
+    font-weight: 900;
+    letter-spacing: 0.2px;
+  }
+
+  &:hover {
+    background: #dc2626;
+    border-color: #fca5a5;
+    color: #ffffff;
+
+    .chi-option__aka {
+      color: #ffffff;
+    }
+  }
+}
+
+@media (max-width: 1100px) {
+  .furiten-indicator {
+    gap: 5px;
+    padding: 3px 8px;
+    font-size: 0.72rem;
+
+    &__badge {
+      padding: 1px 6px;
+      font-size: 0.68rem;
+    }
+
+    &__hint {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .furiten-indicator {
+    animation: none;
+  }
+}

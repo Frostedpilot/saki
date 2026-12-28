@@ -1,6 +1,6 @@
 import { GameSocket } from '../net/socket';
 import { applyGameEvent } from './events';
-import { ProtocolTile, ServerMessage, TierInfo } from '../net/protocol-types';
+import { FuritenReason, ProtocolTile, ServerMessage, TierInfo } from '../net/protocol-types';
 import {
   getKuikaeBannedIndices,
   tileToFace,
@@ -183,6 +183,13 @@ export class GameStore {
   public hoveredTileKind: string | null = null;
   public lastDiscard: { seat: number; index: number } | null = null;
   public hoveredDiscardWaitHint: Array<{ face: string; count: number }> | null = null;
+
+  // Furiten state for our own seat. The server is authoritative on every own
+  // TileDrawn (`is_furiten` + `furiten_reason`); passAction() additionally
+  // records temporary furiten immediately, before the next draw arrives, so the
+  // persistent HUD indicator and log react the moment Ron is declined.
+  public furiten = false;
+  public furitenReason: FuritenReason | null = null;
 
   // Character turn clock (server `TurnTimer` from the getTurnClock hook, phase
   // 2c): 5s base per turn plus a 20s extra time bank for the entire hand/round.
@@ -435,6 +442,7 @@ export class GameStore {
     this.hoveredTileKind = null;
     this.lastDiscard = null;
     this.hoveredDiscardWaitHint = null;
+    this.resetFuriten();
     this.resetRoundTurnBank();
     this.cutin = null;
     this.showPowersGuide = false;
@@ -617,10 +625,68 @@ export class GameStore {
   }
 
   public passAction(): void {
+    // Declining a call window that offered Ron puts us in temporary furiten.
+    // Read the flag before resetCalls() wipes it. In riichi the server keeps
+    // temp furiten for the rest of the hand; the next TileDrawn then reports
+    // is_furiten=true with reason 'temp' so the state simply persists.
+    const declinedRon = Boolean(this.actions.can_ron);
     this.resetCalls();
     this.resetTurnActions();
     this.socket.send({ Action: 'Pass' });
+    if (declinedRon) {
+      this.applyFuriten(true, 'temp');
+    }
     this.notify();
+  }
+
+  /** Clear furiten state without logging (new hand / abandoned session). */
+  public resetFuriten(): void {
+    this.furiten = false;
+    this.furitenReason = null;
+  }
+
+  /**
+   * Apply the server-authoritative furiten state and log only transitions.
+   * Legacy TileDrawn events without `furiten_reason` fall back to 'discard'
+   * when is_furiten is true (a non-riichi temp furiten clears before the own
+   * draw that reports it).
+   */
+  public applyFuriten(isFuriten: boolean, reason: FuritenReason | null = null): void {
+    const nextReason: FuritenReason | null = isFuriten ? reason || 'discard' : null;
+    const changed = this.furiten !== isFuriten || this.furitenReason !== nextReason;
+    this.furiten = isFuriten;
+    this.furitenReason = nextReason;
+    if (!changed) return;
+
+    if (!isFuriten) {
+      this.addLog(
+        'rule',
+        'Furiten cleared — Ron is available again.',
+        'You are no longer furiten. You can declare Ron again when an opponent discards a winning tile.'
+      );
+      return;
+    }
+
+    const inRiichi = Boolean(this.riichiDeclared[this.yourSeat]);
+    if (nextReason === 'temp' && inRiichi) {
+      this.addLog(
+        'rule',
+        'Furiten (Riichi): You passed on a winning tile — Ron is unavailable for the rest of this hand.',
+        'Passing an available Ron while in Riichi makes furiten permanent for this hand. Only Tsumo (self-draw) can win.'
+      );
+    } else if (nextReason === 'temp') {
+      this.addLog(
+        'rule',
+        'Furiten (temporary): You passed on a winning tile — Ron is unavailable until your next draw.',
+        'Temporary furiten lasts until your next draw. You cannot declare Ron while it applies; only Tsumo (self-draw) can win.'
+      );
+    } else {
+      this.addLog(
+        'rule',
+        'Furiten Warning: You are in Furiten!',
+        "One of your winning waits is among your own discards. You cannot declare Ron off other players' discards; only Tsumo (self-draw) can win."
+      );
+    }
   }
 
   public callRiichi(tile?: ProtocolTile): void {

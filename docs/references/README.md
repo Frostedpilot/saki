@@ -6,6 +6,6 @@ Non-implementation reference material: design-intent power catalogs, franchise l
 
 | Document | Topic |
 | --- | --- |
-| [`abilities.md`](abilities.md) | Full character power catalog (13 implemented + ~18 design intent) |
+| [`abilities.md`](abilities.md) | Full character power catalog (14 implemented + ~18 design intent) |
 | [`saki-characters.md`](saki-characters.md) | *Saki* franchise lore and full cast overview |
 | [`reference-riichi-advanced.md`](reference-riichi-advanced.md) | Research notes on the upstream Elixir/Rust/Z3 `riichi_advanced` engine (requires gitignored `reference/` clone) |

@@ -77,6 +77,17 @@ const isDiscardFuriten = (player, waits) => {
   return waits.some((w) => disc.has(w));
 };
 
+// Why `player` is furiten for their current `waits`, or null. Temporary
+// (passed-ron) furiten takes precedence, matching tryRon's blocking order; a
+// riichi passer is kept in tempFuriten for the rest of the kyoku, so that
+// reason also covers permanent riichi furiten. `is_furiten` / `furiten_reason`
+// on TileDrawn and the `[bridge] ron blocked` diagnostics both use this.
+function furitenReason(player, waits) {
+  if (player.tempFuriten) return 'temp';
+  if (isDiscardFuriten(player, waits)) return 'discard';
+  return null;
+}
+
 // Temp furiten clears on your own draw — UNLESS in riichi, where passing a
 // winning tile means permanent furiten for the remainder of the kyoku
 // (reference: furiten.majs keeps furiten while status riichi is set).
@@ -94,10 +105,25 @@ function clearTempFuritenOnCall(player) {
 function tryRon(qp, disc, ctxShoot, players, dead, opts = {}) {
   const minHan = opts.minHan || 1;
   const r = scoreHand(qp.hand, qp.melds, disc, false, ctxShoot);
-  if (!r.isAgari || !(r.yakuman > 0 || r.han >= minHan)) return { win: false };
+  // A failed attempt still carries a machine-readable reason (and, once the
+  // shape is complete, the winning-shape waits) so the bridge can explain why
+  // Ron was not offered: no-yaku vs below-minHan vs furiten. `blocked` remains
+  // reserved for furiten, which is what the CLI's FURITEN warning keys on.
+  if (!r.isAgari) return { win: false, r, reason: 'noten' };
+  const hasYaku = r.yakuman > 0 || r.han >= 1;
+  if (!hasYaku || !(r.yakuman > 0 || r.han >= minHan)) {
+    let waits;
+    try {
+      waits = getWaits(qp, players, dead, ctxShoot);
+    } catch {
+      waits = [];
+    }
+    if (!hasYaku) return { win: false, r, waits, reason: 'no-yaku' };
+    return { win: false, r, waits, reason: 'below-minHan', minHan };
+  }
   const waits = getWaits(qp, players, dead, ctxShoot);
-  if (qp.tempFuriten) return { win: false, blocked: true, reason: 'temp', r };
-  if (isDiscardFuriten(qp, waits)) return { win: false, blocked: true, reason: 'discard', r };
+  const furiten = furitenReason(qp, waits);
+  if (furiten) return { win: false, blocked: true, reason: furiten, r, waits };
   return { win: true, r, waits };
 }
 
@@ -152,18 +178,86 @@ function botWantsCall(afterShantenGain, closedOnly, rand = Math.random) {
   return rand() < 0.55;
 }
 
-// Chi sequence options pair of ranks (numbers) using two hand tiles.
+// Every legal chi for `tile` as a pair of ACTUAL concealed hand tile codes.
+// The codes preserve the physical tile: a hand holding both 5m and the red 0m
+// offers ['4m','5m'] and ['4m','0m'] as two distinct choices for a 6m discard.
+// Only identical code pairs (duplicate copies of the same physical kind) are
+// deduplicated. Callers that put tiles on the wire must serialize these codes
+// as-is; do not fold them to ranks/norm() or the red-five choice is lost.
 function chiOptions(hand, tile) {
   const t = norm(tile);
-  if (t[1] === 'z') return [];
+  if (!t || !/^[1-9][mps]$/.test(t)) return [];
   const n = parseInt(t[0], 10),
     s = t[1];
-  const has = (x) => hand.some((h) => norm(h) === x + s);
+  // Normal fives before red 0x, so option order is independent of hand order.
+  const held = (rank) =>
+    (Array.isArray(hand) ? hand : [])
+      .filter((h) => typeof h === 'string' && norm(h) === rank + s)
+      .sort((a, b) => (a[0] === '0' ? 1 : 0) - (b[0] === '0' ? 1 : 0));
+  const patterns = [];
+  if (n >= 3) patterns.push([n - 2, n - 1]);
+  if (n >= 2 && n <= 8) patterns.push([n - 1, n + 1]);
+  if (n <= 7) patterns.push([n + 1, n + 2]);
   const opts = [];
-  if (n >= 3 && has(n - 2) && has(n - 1)) opts.push([n - 2, n - 1]);
-  if (n >= 2 && n <= 8 && has(n - 1) && has(n + 1)) opts.push([n - 1, n + 1]);
-  if (n <= 7 && has(n + 1) && has(n + 2)) opts.push([n + 1, n + 2]);
+  const seen = new Set();
+  for (const [lo, hi] of patterns) {
+    const first = held(lo);
+    const second = held(hi);
+    for (const a of first) {
+      for (const b of second) {
+        const pair = [a, b];
+        const key = `${a},${b}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        opts.push(pair);
+      }
+    }
+  }
   return opts;
+}
+
+// Match a claimed chi pair against chiOptions() output without losing the red
+// five. Exact raw-code pairs win (order-insensitive). Legacy bare ranks (the
+// pre-red-five CPU representation, e.g. [2,3] or ['2','3']) are still accepted
+// only when they identify exactly one legal physical option; an ambiguous bare
+// five request ('4','5' when both 5m and 0m are held) is rejected rather than
+// guessing which tile to consume. Returns the canonical option or null.
+function matchChiOption(options, chosen) {
+  if (!Array.isArray(options) || !Array.isArray(chosen) || chosen.length !== 2) return null;
+  const asCode = (x) => (typeof x === 'string' ? x : null);
+  const pairKey = (a, b) =>
+    [a, b]
+      .filter((x) => typeof x === 'string')
+      .sort()
+      .join(',');
+  const ach = asCode(chosen[0]);
+  const bch = asCode(chosen[1]);
+  if (
+    ach !== null &&
+    bch !== null &&
+    /^(?:[0-9]{1}[mps]|[1-7]z)$/.test(ach) &&
+    /^(?:[0-9]{1}[mps]|[1-7]z)$/.test(bch)
+  ) {
+    const key = pairKey(ach, bch);
+    return options.find((o) => Array.isArray(o) && o.length === 2 && pairKey(o[0], o[1]) === key) || null;
+  }
+  // Bare-rank compatibility: both entries must be a single digit 1-9 (number
+  // or numeric string). A rank 0 is not a bare rank from the old API.
+  const bare = chosen.map((c) => {
+    if (typeof c === 'number' && Number.isInteger(c) && c >= 1 && c <= 9) return c;
+    if (typeof c === 'string' && /^[1-9]$/.test(c)) return Number(c);
+    return null;
+  });
+  if (bare.some((x) => x === null)) return null;
+  const want = [...bare].sort((a, b) => a - b).join(',');
+  if (want.split(',')[0] === want.split(',')[1]) return null; // chi always uses two different ranks
+  const matches = options.filter((o) => {
+    if (!Array.isArray(o) || o.length !== 2) return false;
+    const ranks = o.map((x) => parseInt(norm(x)[0], 10)).sort((a, b) => a - b);
+    return ranks.join(',') === want;
+  });
+  // Ambiguous bare claim: e.g. [4,5] with both 4m+5m and 4m+0m legal.
+  return matches.length === 1 ? matches[0] : null;
 }
 
 // ------------------------------------------------------------------ rules
@@ -304,10 +398,12 @@ module.exports = {
   hairiOf,
   getWaits,
   isDiscardFuriten,
+  furitenReason,
   tryRon,
   botDiscard,
   botWantsCall,
   chiOptions,
+  matchChiOption,
   kuikaeBannedChi,
   countYaochuu,
   distinctYaochuu,

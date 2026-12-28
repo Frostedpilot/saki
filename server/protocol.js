@@ -117,6 +117,10 @@ function evGameStarted(opts) {
 
 function evTileDrawn(opts) {
   const reason = opts.canTsumoReason !== undefined ? opts.canTsumoReason : opts.can_tsumo_reason;
+  // Optional additive field on the existing TileDrawn event (no new variant):
+  // 'discard' | 'temp' | null. Present on server-emitted events; older/other
+  // producers that omit it leave the key absent for forward compatibility.
+  const furitenReason = opts.furitenReason !== undefined ? opts.furitenReason : opts.furiten_reason;
   return {
     TileDrawn: {
       tile: opts.tile,
@@ -125,6 +129,7 @@ function evTileDrawn(opts) {
       can_riichi: !!(opts.canRiichi !== undefined ? opts.canRiichi : opts.can_riichi),
       is_furiten: !!(opts.isFuriten !== undefined ? opts.isFuriten : opts.is_furiten),
       ...(reason ? { can_tsumo_reason: reason } : {}),
+      ...(furitenReason !== undefined ? { furiten_reason: furitenReason } : {}),
     },
   };
 }

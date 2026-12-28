@@ -143,6 +143,23 @@ test('callCandidates: a riichi seat is offered no open call', () => {
   assert.equal(c.daiminkan, false);
 });
 
+test('callCandidates: chi options keep normal 5 and red 0 as separate hand-tile pairs', () => {
+  const hand = ['4m', '5m', '0m', '1p', '9p', '1s', '9s', '1z', '2z', '3z', '4z', '5z', '6z'];
+  const out = TC.callCandidates({
+    from: 0,
+    tile: '6m',
+    players: players({ 1: pl(hand) }),
+    dead: [],
+    ron: false,
+  });
+  const c = out.find((x) => x.seat === 1);
+  assert.deepEqual(c.chi, [
+    ['4m', '5m'],
+    ['4m', '0m'],
+  ]);
+  assert.equal(c.ron, null);
+});
+
 test('callCandidates: canOpen suppresses open calls for the seats it rejects', () => {
   const out = call(
     {
@@ -260,6 +277,34 @@ test('arbitrateCalls: a chi without tiles falls back to the first legal option',
     tiles: ['1', '3'],
     passers: [],
   });
+});
+
+test('arbitrateCalls: chi keeps the claimed red 0m or normal 5m pair instead of folding them', () => {
+  const chi = [
+    ['4m', '5m'],
+    ['4m', '0m'],
+  ];
+  const candidates = new Map([[1, { seat: 1, ron: null, pon: null, chi }]]);
+  const claim = (tiles) => TC.arbitrateCalls({ from: 0, candidates, responses: [{ seat: 1, type: 'Chi', tiles }] });
+
+  assert.deepEqual(claim(['4m', '0m']), { type: 'chi', seat: 1, tiles: ['4m', '0m'], passers: [] });
+  assert.deepEqual(claim(['0m', '4m']), {
+    type: 'chi',
+    seat: 1,
+    tiles: ['4m', '0m'],
+    passers: [],
+  });
+  assert.deepEqual(claim(['4m', '5m']), { type: 'chi', seat: 1, tiles: ['4m', '5m'], passers: [] });
+  assert.deepEqual(claim(['4m', '5p']), { type: null, passers: [] }, 'an illegal pair is not replaced');
+  // Bare ranks are the old CPU representation. Unambiguous ones still map to
+  // the single matching physical pair; an ambiguous 4+5 request does not guess.
+  assert.deepEqual(claim([4, 5]), { type: null, passers: [] });
+  assert.deepEqual(claim(['4', '0']), { type: null, passers: [] });
+  const plainOnly = new Map([[1, { seat: 1, ron: null, pon: null, chi: [['4m', '5m']] }]]);
+  assert.deepEqual(
+    TC.arbitrateCalls({ from: 0, candidates: plainOnly, responses: [{ seat: 1, type: 'Chi', tiles: [4, 5] }] }),
+    { type: 'chi', seat: 1, tiles: ['4m', '5m'], passers: [] }
+  );
 });
 
 test('arbitrateCalls: responses without a matching candidate are ignored', () => {
