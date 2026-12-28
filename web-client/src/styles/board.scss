@@ -282,9 +282,14 @@
 /* Hands and melds placement */
 .zone-top-hand {
   grid-area: top-hand;
-  place-self: center;
+  /* Hands are left-aligned from their owner's seat: the top player's left
+     edge is the right margin of the normal centred 13-back hand. */
+  place-self: center stretch;
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  padding-right: calc((100% - var(--opponent-hand-w)) / 2);
+  box-sizing: border-box;
 }
 
 .zone-bottom-hand {
@@ -293,12 +298,13 @@
      (::after) below the HUD stack is exactly as tall as the bottom meld lane
      plus its grid gap, so the action bar / waits hint / flow bar / furiten
      badge stack up over the bottom river and never into the meld lane. */
-  place-self: end center;
+  place-self: end stretch;
   display: flex;
   flex-direction: column;
   align-items: center;
   position: relative;
   padding-bottom: 2px;
+  box-sizing: border-box;
   z-index: 50;
   /* The container's own box spans the spacer over the meld lane; let hit
      testing fall through to the meld tiles there. */
@@ -339,6 +345,8 @@
 
   .player-hand {
     order: 3;
+    align-self: flex-start;
+    margin-left: calc((100% - var(--hand-14-w)) / 2);
   }
 
   > .action-bar,
@@ -425,53 +433,58 @@
 
 .zone-left-hand {
   grid-area: left-hand;
-  place-self: center;
+  place-self: stretch center;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: flex-start;
+  padding-top: var(--side-hand-inset);
+  box-sizing: border-box;
 }
 
 .zone-right-hand {
   grid-area: right-hand;
-  place-self: center;
+  place-self: stretch center;
   display: flex;
+  flex-direction: column;
   align-items: center;
+  justify-content: flex-end;
+  padding-bottom: var(--side-hand-inset);
+  box-sizing: border-box;
 }
 
 .zone-bottom-melds {
-  /* Bottom player's right corner: right-aligned in the lane just above the
-     hand (the original bottom-meld-r convention); melds continue leftward
-     from the corner. The HUD stack sits above this lane. */
-  grid-area: 6 / 1 / 7 / 8;
-  justify-self: end;
-  align-self: center;
+  /* Bottom player's right corner, beside the hand at the bottom edge; melds
+     continue leftward from the corner. */
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
   z-index: 6;
 }
 
 .zone-top-melds {
-  /* Top player's right corner (screen top-left): first meld at the corner,
-     later melds continue along the top edge to the right. The row-2 cell
-     starts at the left content edge; left/right hand columns are vertically
-     centered below this lane, so the corner is clear. */
-  grid-area: 2 / 1 / 3 / 7;
+  /* Top player's right corner (screen top-left), beside the hand at the top
+     edge; first meld at the corner, later melds continue rightward. */
+  grid-area: 1 / 1 / 2 / 8;
   justify-self: start;
   align-self: center;
   z-index: 6;
 }
 
 .zone-left-melds {
-  /* Left player's right corner (screen bottom-left): the rotated block is
-     anchored at the table's left gutter and grows upward from the corner. */
+  /* Left player's right corner (screen bottom-left), at the left edge;
+     anchored bottom-right so later melds continue upward from the corner. */
   position: absolute;
-  right: calc(100% - 10px - var(--side-hand-track) + 4px);
+  right: calc(100% - 4px);
   bottom: 4px;
   z-index: 6;
 }
 
 .zone-right-melds {
-  /* Right player's right corner (screen top-right): the rotated column is
-     anchored above the right-hand column and grows downward from the corner. */
+  /* Right player's right corner (screen top-right), at the right edge;
+     anchored bottom-right so later melds continue downward from the corner. */
   position: absolute;
-  right: calc(var(--side-hand-track) + 6px);
+  right: 4px;
   top: calc(4px - var(--meld-set-h));
   z-index: 6;
 }

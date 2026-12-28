@@ -68,14 +68,15 @@ project is private and has no release process.
   logs. Client RON rendering and click-through were audited and pinned with regression
   tests; no legal non-furiten ron suppression was reproducible on the backend.
 - **Table layout and HUD overlap**: the center panel now reserves dedicated score bands
-  around the dora/dead wall, called melds use the 0.7× compact format and sit at each
-  calling player's right corner (top-left for the top seat, top-right for the right seat,
-  bottom-left for the left seat, bottom-right for the bottom seat), with the first meld
-  at the corner and later melds continuing inward along the edge (the bottom row extends
-  leftward). Own bottom melds stay clear of the action bar/furiten badge, the expanded
-  game log is constrained to the side gutter, left/right concealed hands use rotated
-  landscape backs, and the HUD/action-bar/wait-hint stack was made responsive across
-  1920×1080, 1440×900, 1280×720 and 945×872 worst-case states.
+  around the dora/dead wall; hands are left-aligned from their owner's seat at the left
+  margin of a full 14-tile hand; called melds use a 0.9× format at each calling player's
+  right corner near the table edge (top-left for the top seat, top-right for the right
+  seat, bottom-left for the left seat, bottom-right for the bottom seat), with the first
+  meld at the corner and later melds continuing inward along the edge (the bottom row
+  extends leftward). Own bottom melds stay clear of the action bar/furiten badge, the
+  expanded game log is constrained to the side gutter, left/right concealed hands use
+  rotated landscape backs, and the HUD/action-bar/wait-hint stack was made responsive
+  across 1920×1080, 1440×900, 1280×720 and 945×872 states.
 
 ## 1.0.0 — 2026-10-25
 

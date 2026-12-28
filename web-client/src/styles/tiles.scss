@@ -14,17 +14,25 @@
   --disc-pond-h: calc(3 * var(--disc-tile-h) + 6px);
   --center-size: calc(6 * var(--disc-tile-w) + 16px);
 
-  /* Called melds are scaled down and live in their own board lanes. */
-  --meld-tile-w: calc(var(--disc-tile-w) * 0.7);
-  --meld-tile-h: calc(var(--disc-tile-h) * 0.7);
+  /* Called melds are slightly smaller than hand tiles and sit at each
+     calling player's right corner. */
+  --meld-tile-w: calc(var(--disc-tile-w) * 0.9);
+  --meld-tile-h: calc(var(--disc-tile-h) * 0.9);
   --meld-set-h: calc(var(--meld-tile-h) + 6px);
-  --meld-lane: calc(var(--meld-set-h) + 4px);
+  /* The old meld lanes remain as the HUD/rivers safe gutters, sized from the
+     previous 0.7× footprint so enlarging melds cannot squeeze the rivers. */
+  --meld-lane: calc(var(--disc-tile-h) * 0.7 + 10px);
 
   /* Side hands hold 0.72-scale tiles rotated onto their side. */
   --side-hand-tile-w: calc(var(--tile-height) * 0.72);
   --side-hand-tile-h: calc(var(--tile-width) * 0.72);
   --side-hand-track: calc(var(--side-hand-tile-w) + 6px);
   --top-hand-track: calc(var(--tile-height) * 0.72 + 8px);
+  --side-hand-h: calc(13 * var(--side-hand-tile-h) + 12px);
+  --side-lane-h: calc(var(--table-size) - 16px - var(--top-hand-track) - var(--hand-depth) - 4px);
+  --side-hand-inset: max(0px, calc((var(--side-lane-h) - var(--side-hand-h)) / 2));
+  --hand-14-w: calc(14 * var(--tile-width) + 48px);
+  --opponent-hand-w: calc(0.72 * 13 * var(--tile-width) + 18px);
 
   /* Center score bars own a fixed band on each edge of the center panel. */
   --center-score-band: clamp(18px, calc(var(--table-size) * 0.026), 22px);

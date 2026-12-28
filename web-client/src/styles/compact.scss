@@ -4,6 +4,10 @@
    station, badge, action-bar and log sizes. */
 
 @media (max-width: 1880px), (max-height: 1020px) {
+  .board-table {
+    --hand-14-w: calc(14 * var(--tile-width) + 39.5px);
+  }
+
   /* ------------------------------------------------------------- header */
   .board-header {
     height: 40px;
@@ -486,6 +490,10 @@
    the compact tier at ~1536×755). Sizes sit between compact and large so the
    physical HUD proportions stay consistent across both scaling modes. */
 @media (min-width: 1701px) and (min-height: 920px) and (max-height: 1020px) {
+  .board-table {
+    --hand-14-w: calc(14 * var(--tile-width) + 48px);
+  }
+
   .board-header {
     height: 44px;
     padding: 0 20px;
